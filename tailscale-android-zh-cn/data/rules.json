@@ -1,0 +1,118 @@
+{
+  "placeholders": {
+    "why": "占位符必须与英文原文逐位一致，位置参数编号（%1$s）不能改，否则 lint warningsAsErrors=true 触发 StringFormatInvalid，构建失败。",
+    "patterns": ["%s", "%1$s", "%d", "%1$d", "%.1f", "%2$s"]
+  },
+  "whitespaceSensitive": [
+    "bug_report_instructions_prefix",
+    "bug_report_instructions_linktext",
+    "tailnet_lock_explainer"
+  ],
+  "whitespaceSensitiveWhy": "这些 key 的「中文首尾空格形态」必须与英文一致，由 check 的 whitespace 规则比对。清单可用 test/whitespace-report.mjs 从真实英文文件推导核对。若某 key 的中文有意偏离英文形态，应从本清单移除，改由 concatenated[].parts[].shape 约束，避免两套规则冲突。connect_to_tailnet_prefix 与 settings_admin_prefix 就是有意偏离的：中文定稿不带尾随空格（见 concatenated），它们只由 shape 约束。",
+  "whitespaceKinds": {
+    "why": "同为「末尾留白」，字符不同、语义也不同。按 key 记录该用哪一种，由 lib/review.js 的 space-kind 规则核对。判断依据是英文原文，不是个人偏好。",
+    "nbsp": ["bug_report_instructions_prefix", "bug_report_instructions_linktext"],
+    "nbspWhy": "英文原文为 &#160;（U+00A0 不换行空格）。这两段与链接/正文拼成一句，不换行空格用于防止在该处折行把链接拆开。中文必须同样使用 &#160;。",
+    "plain": [
+      "tailnet_lock_explainer"
+    ],
+    "plainWhy": "英文原文为普通半角空格（U+0020），仅用作排版分隔，无防折行需求。中文保持普通空格即可：手工编辑时写 \"引号包裹\" 或 \\u0020（两者都等于 U+0020）；改成 &#160; 会引入原文没有的不换行语义。"
+  },
+  "requiredKeys": {
+    "why": "代码里 stringResource(R.string.X) 引用到的 key，中文目录**必须存在该条目**。Android 资源系统在中文缺失时会静默回退英文，不报错、不警告——界面于是变成中英混排。suffix 这类「中文需要它存在但值应为空」的 key 最容易踩：删掉整条会让英文后缀复活（实测：点击连接加入XXX tailnet.）。因此这些 key 必须保留，值可以为空串。",
+    "whyNotEmpty": "空串必须真正为 <string name=\"x\"></string>（长度 0），不能写成包含空格的 \" \" 或 &#160;，否则会被解析成可见空白。",
+    "keys": [
+      "connect_to_tailnet_prefix",
+      "connect_to_tailnet_suffix",
+      "settings_admin_prefix",
+      "settings_admin_link"
+    ]
+  },
+  "mdm": {
+    "manifest": "android/src/main/res/xml/app_restrictions.xml",
+    "why": "app_restrictions.xml 的 title/description 引用 @string/，这批文字显示在系统「应用限制」界面与 MDM 管理端，容易漏译。注意：app 内的「MDM settings」菜单只在 debug 包出现（BuildConfig.DEBUG），release 包没有，不要为了它去改包名或文案。",
+    "expectedRefs": 41
+  },
+  "concatenated": [
+    {
+      "id": "main_view_tailnet_hint",
+      "why": "MainView.kt 用 buildAnnotatedString 做三段拼接（prefix + 粗体 tailnet 名 + suffix），段与段之间不会自动补空格，留白必须由资源自带。",
+      "source": "android/src/main/java/com/tailscale/ipn/ui/view/MainView.kt",
+      "parts": [
+        {
+          "key": "connect_to_tailnet_prefix",
+          "shape": "",
+          "note": "定稿不带尾随空格：中文里汉字与拉丁字母直接相邻即可，界面显示「点击连接加入XXXXX」，不加分隔空格。"
+        },
+        {
+          "slot": "user.NetworkProfile?.tailnetNameForDisplay()",
+          "label": "tailnet 名称",
+          "note": "运行时插入的 tailnet 名称（粗体）"
+        },
+        {
+          "key": "connect_to_tailnet_suffix",
+          "shape": "",
+          "forbidTrailing": ["。", "．", ".", "，", ","],
+          "forbidTrailingWhy": "这句定稿不带任何句末标点，也不带「网络」等后缀词。",
+          "note": "必须存在但为空串（长度 0）。MainView.kt 写死引用它，中文缺失会静默回退英文 \" tailnet.\"。值写成 <string name=\"...\"></string>，不要留空白字符。"
+        }
+      ],
+      "rendered": "点击连接加入<tailnet 名称>",
+      "style": "整句不带句末标点、不带尾随后缀词（不写「网络」），prefix 与名称之间不加空格。"
+    },
+    {
+      "id": "settings_admin_hint",
+      "why": "SettingsView 的 prefix + 可点击链接拼接。整条渲染为单个可点击的「管理后台」。",
+      "source": "android/src/main/java/com/tailscale/ipn/ui/view/SettingsView.kt",
+      "parts": [
+        {
+          "key": "settings_admin_prefix",
+          "shape": "",
+          "note": "必须存在但为空串（长度 0）。定稿去掉了「管理您的 tailnet 设置，请前往」这层引导语，也去掉了引号。代码写死引用它，删整条会静默回退英文。"
+        },
+        { "key": "settings_admin_link", "shape": "", "note": "链接文字：管理后台。它是整句的结尾（前缀为空串），因此不带尾随空格。" }
+      ],
+      "rendered": "管理后台"
+    },
+    {
+      "id": "bug_report_hint",
+      "why": "BugReportView 三段拼接。中文定稿让三段直接相邻、不加分隔：连起来的整句本身就是通顺的中文，加空格反而不符合中文书写习惯。",
+      "source": "android/src/main/java/com/tailscale/ipn/ui/view/BugReportView.kt",
+      "parts": [
+        { "key": "bug_report_instructions_prefix", "shape": "", "note": "不带尾随空格/&#160;。中文里「请」与「联系」直接相邻即可。" },
+        { "key": "bug_report_instructions_linktext", "shape": "", "note": "不带尾随空格/&#160;。" },
+        { "key": "bug_report_instructions_suffix", "shape": "", "note": "以「并」开头，直接接在链接文字之后，不补前导空格。" }
+      ],
+      "rendered": "如需报告问题，请联系我们的支持团队并提供下方的标识符。",
+      "style": "三段无分隔直接拼接；句末保留句号（这是一整句话）。"
+    }
+  ],
+  "appName": {
+    "why": "应用名不汉化：values-zh-rCN 下不要放 app_name 覆盖文件，让它回退到英文默认值 Tailscale。app_name 在 values/ 里标了 translatable=\"false\"，中文另建一份内容相同的覆盖没有意义，只会增加维护面。",
+    "mustNotOverride": "app_name"
+  },
+  "release": {
+    "why": "交付物必须是 release 变体 + 正式签名。debug 包会带来两个用户可见缺陷：(1) SettingsView 里 if (state.isDebugBuild) 会显示一个只在 debug 出现的「MDM settings」菜单；(2) android/src/debug/DebugPolicies.kt 会读取打进 APK 的 debug_policies.json，一旦命中就整体替换真实 MDM 策略，改变组网行为。",
+    "forbiddenCommands": [
+      "tailscale-debug.apk",
+      "assembleDebug",
+      "make apk",
+      "bundleRelease"
+    ],
+    "requiredCommands": ["assembleRelease"],
+    "forbiddenCommandsWhy": "tailscale-debug.apk / assembleDebug 产出 debug 包；bundleRelease 产出 .aab（不能直接安装）。交付命令只允许 assembleRelease。",
+    "signingRule": "签名必须由 AGP 的 signingConfig 在构建时完成。禁止在构建后 zip -d META-INF/* 再 jarsigner 重签——这会删掉 META-INF/MANIFEST.MF，一旦重签没成功，安装时提示「该安装包未包含任何证书」。",
+    "workflowTemplate": "templates/release.yml"
+  },
+  "style": {
+    "why": "文案复核（lib/review.js）使用的风格约定。不影响编译，决定界面读起来是否自然、前后是否一致。",
+    "preferTap": true,
+    "preferTapNote": "本应用统一措辞为「点按」（与 taildrop_tap_to_open 等条目一致），不用「点击」。",
+    "tapAllowlist": {
+      "connect_to_tailnet_prefix": "主界面未连接提示的定稿措辞为「点击连接加入XXX」，此处「点击」不按「点按」纠正。"
+    },
+    "preferFullWidthPunctuation": true,
+    "preferFullWidthParens": true,
+    "preferFullWidthParensNote": "含占位符的句子用「（%s）」而非 \"(%s)\"，与中文正文标点一致。"
+  }
+}

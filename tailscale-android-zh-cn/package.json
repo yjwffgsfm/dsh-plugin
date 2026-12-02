@@ -1,0 +1,57 @@
+{
+  "name": "tailscale-android-zh-cn",
+  "version": "2.0.0",
+  "private": true,
+  "description": "DSH 插件：tailscale-android 简体中文汉化助手 —— 本地体检中文资源、按 values-zh-rCN 增量补译、查术语与禁用译法、文案复核（拼接定稿/空格/措辞与标点）、精确写入译文（默认 dry-run，写前自动备份）、写入发布链路（v tag 触发 → assembleRelease release 变体 + AGP 签名 + apksigner 门禁 + GitHub Release）。红线：交付物必须是 release 变体，debug 包会带出 MDM 菜单与 DebugPolicies 策略覆盖。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./data/*.json": "./data/*.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "lib",
+    "data",
+    "docs",
+    "templates",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "tailscale",
+    "tailscale-android",
+    "android",
+    "i18n",
+    "zh-cn",
+    "localization",
+    "release",
+    "github-actions"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/schemastery": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

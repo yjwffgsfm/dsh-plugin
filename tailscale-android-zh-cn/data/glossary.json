@@ -1,0 +1,274 @@
+{
+  "about": "Tailscale Android 简体中文汉化的术语与禁用译法。terms 由 check 校验大小写一致性，forbidden 用于查出不该出现的译法。",
+  "terms": [
+    {
+      "en": "exit node",
+      "zh": "出口节点",
+      "note": "全文统一；原文大写标题也译成中文，不保留 EXIT NODE"
+    },
+    {
+      "en": "exit nodes",
+      "zh": "出口节点",
+      "note": "复数同译，用「出口节点」不写「出口节点们」"
+    },
+    {
+      "en": "Tailnet",
+      "zh": "Tailnet",
+      "note": "保留英文，大小写不变"
+    },
+    {
+      "en": "tailnet",
+      "zh": "tailnet",
+      "note": "句中小写时保持小写"
+    },
+    {
+      "en": "Tailnet lock",
+      "zh": "Tailnet lock",
+      "note": "保留英文，其后接中文句子"
+    },
+    {
+      "en": "peer",
+      "zh": "对等设备",
+      "note": "不要译成「节点」或「同伴」"
+    },
+    {
+      "en": "peers",
+      "zh": "对等设备",
+      "note": ""
+    },
+    {
+      "en": "auth key",
+      "zh": "认证密钥",
+      "note": "示例串 tskey-auth-... 不译"
+    },
+    {
+      "en": "key expiry",
+      "zh": "密钥有效期",
+      "note": ""
+    },
+    {
+      "en": "device key",
+      "zh": "设备密钥",
+      "note": ""
+    },
+    {
+      "en": "node key",
+      "zh": "节点密钥",
+      "note": ""
+    },
+    {
+      "en": "app split tunneling",
+      "zh": "应用分流",
+      "note": "不写「拆分隧道」「分流隧道」"
+    },
+    {
+      "en": "split tunneling",
+      "zh": "应用分流",
+      "note": ""
+    },
+    {
+      "en": "subnet router",
+      "zh": "子网路由器",
+      "note": ""
+    },
+    {
+      "en": "subnet routes",
+      "zh": "子网路由",
+      "note": ""
+    },
+    {
+      "en": "advertised routes",
+      "zh": "已通告的路由",
+      "note": ""
+    },
+    {
+      "en": "Taildrop",
+      "zh": "Taildrop",
+      "note": "产品名保留"
+    },
+    {
+      "en": "MagicDNS",
+      "zh": "MagicDNS",
+      "note": "产品名保留"
+    },
+    {
+      "en": "admin console",
+      "zh": "管理后台",
+      "note": "不写「管理控制台」「管理面板」"
+    },
+    {
+      "en": "MDM",
+      "zh": "MDM",
+      "note": "保留缩写"
+    },
+    {
+      "en": "Mullvad",
+      "zh": "Mullvad",
+      "note": "品牌名保留"
+    },
+    {
+      "en": "Headscale",
+      "zh": "Headscale",
+      "note": "项目名保留"
+    },
+    {
+      "en": "role",
+      "zh": "角色",
+      "note": ""
+    },
+    {
+      "en": "exit node picker",
+      "zh": "出口节点选择器",
+      "note": "不写「出口节点选择框」"
+    },
+    {
+      "en": "coordination server",
+      "zh": "协调服务器",
+      "note": "control server 同译「控制服务器」"
+    },
+    {
+      "en": "control server",
+      "zh": "控制服务器",
+      "note": "custom control server URL = 自定义控制服务器 URL"
+    },
+    {
+      "en": "tailnet lock configuration",
+      "zh": "Tailnet lock 配置",
+      "note": "Tailnet lock 保留英文"
+    },
+    {
+      "en": "hardware attestation",
+      "zh": "硬件认证",
+      "note": "不写「硬件证明」「硬件验证」"
+    },
+    {
+      "en": "pose checking",
+      "zh": "设备状态检查",
+      "note": ""
+    },
+    {
+      "en": "posture checking",
+      "zh": "设备状态检查",
+      "note": "不写「姿态检查」"
+    },
+    {
+      "en": "onboarding flow",
+      "zh": "引导流程",
+      "note": "不写「新手引导」「上手流程」"
+    },
+    {
+      "en": "remote client logging",
+      "zh": "远程客户端日志",
+      "note": ""
+    },
+    {
+      "en": "health warning",
+      "zh": "健康警告",
+      "note": ""
+    },
+    {
+      "en": "relayed connection",
+      "zh": "中继连接",
+      "note": "direct connection = 直连；peer relayed connection = 对等设备中继连接"
+    },
+    {
+      "en": "direct connection",
+      "zh": "直连",
+      "note": ""
+    },
+    {
+      "en": "bug report",
+      "zh": "问题报告",
+      "note": "不写「Bug 报告」「缺陷报告」"
+    },
+    {
+      "en": "persistent status notifications",
+      "zh": "常驻状态通知",
+      "note": ""
+    },
+    {
+      "en": "LAN access",
+      "zh": "局域网访问",
+      "note": "不写「本地网络访问」"
+    }
+  ],
+  "forbidden": [
+    {
+      "zh": "出口节点们",
+      "why": "复数不加「们」"
+    },
+    {
+      "zh": "拆分隧道",
+      "why": "app split tunneling 统一译「应用分流」"
+    },
+    {
+      "zh": "分流隧道",
+      "why": "同上"
+    },
+    {
+      "zh": "管理面板",
+      "why": "同上"
+    },
+    {
+      "zh": "同伴设备",
+      "why": "peer 统一译「对等设备」"
+    },
+    {
+      "zh": "节点们",
+      "why": "复数不加「们」"
+    },
+    {
+      "zh": "登陆",
+      "why": "登录不要写成登陆"
+    },
+    {
+      "zh": "账户登陆",
+      "why": "同上"
+    },
+    {
+      "zh": "网管",
+      "why": "网络管理员不要缩写成网管"
+    },
+    {
+      "zh": "姿态检查",
+      "why": "posture checking 统一译「设备状态检查」"
+    },
+    {
+      "zh": "硬件证明",
+      "why": "hardware attestation 统一译「硬件认证」"
+    },
+    {
+      "zh": "选择框",
+      "why": "picker 统一译「选择器」（出口节点选择器）"
+    },
+    {
+      "zh": "协调服务器地址",
+      "why": "coordination server 统一译「协调服务器」，不要加「地址」"
+    },
+    {
+      "zh": "登陆 Tailscale",
+      "why": "登录不要写成登陆"
+    },
+    {
+      "zh": "故障报告",
+      "why": "bug report 统一译「问题报告」"
+    }
+  ],
+  "untranslatable": [
+    {
+      "name": "auth_key_placeholder",
+      "why": "认证密钥示例串，只翻译「ie:」前缀为「例如：」，密钥本体不动"
+    }
+  ],
+  "translatableCount": 341,
+  "untranslatableFromSource": [
+    "empty",
+    "template",
+    "app_name",
+    "tile_name",
+    "placeholder",
+    "custom_control_placeholder",
+    "mullvad_exit_nodes"
+  ],
+  "note": "translatable=\"false\" 的 7 条由英文文件自身的属性判定；untranslatable 只列「即使可译也不该翻」的额外条目。values-zh-rCN 里应存在 app_name（AAPT2 图标资源约束），因此 app_name 从本清单移除，单独由 check 的 app_name 规则校验。"
+}

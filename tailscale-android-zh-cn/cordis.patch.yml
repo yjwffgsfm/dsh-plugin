@@ -1,0 +1,4 @@
+# 本 bundle 贡献的 Loader 层：插入一行插件，加载包根 index.js。
+- insert:
+    - id: tailscale-android-zh-cn
+      name: 'tailscale-android-zh-cn'

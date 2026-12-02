@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Headplane 汉化助手",
+    "description": "为 Headplane 的 Web 界面做简体中文汉化：确认检出与版本、扫描界面英文并按模块分组、查术语与禁用译法、按条目精确替换（默认只出 diff，可备份回滚）、复查残留英文与测试断言。工具是 headplane_zh_cn 与 headplane_zh_cn_apply，另注册 headplane-zh-cn 技能。不翻译真实源码时不产生任何写入。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

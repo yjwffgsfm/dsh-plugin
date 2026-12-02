@@ -1,0 +1,13 @@
+{
+  "name": "headplane",
+  "version": "0.8.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2 <25"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "^1.0.0",
+    "react": "^18.3.1"
+  }
+}

@@ -1,0 +1,288 @@
+{
+  "$comment": "扫描/校验/写入规则表。来源：Headplane 汉化执行手册 §3、§4.9、§7、§9、§11。pattern 为 JS 正则源码字符串。",
+  "version": 1,
+  "baseline": {
+    "headplane": "0.8.2",
+    "headscale": ">= 0.27.0",
+    "node": ">= 24.2 < 25",
+    "pnpm": ">= 10.4 < 11",
+    "checkedAt": "2026-11-15",
+    "note": "基线来自执行手册。工具只把实际检出与基线做差异提示，不阻断。"
+  },
+  "scan": {
+    "rootMarker": "app/",
+    "manifest": "package.json",
+    "includeDirs": ["app"],
+    "extensions": [".ts", ".tsx"],
+    "skipSuffixes": [".d.ts"],
+    "skipDirNames": ["node_modules", ".git", "build", "dist"],
+    "maxFileBytes": 2097152,
+    "hotspotDirs": ["app/routes", "app/layout", "app/components"],
+    "moduleOf": [
+      { "match": "^app/root\\.tsx$", "module": "入口/全局" },
+      { "match": "^app/layout/", "module": "布局" },
+      { "match": "^app/components/", "module": "通用组件" },
+      { "match": "^app/routes/auth/|^app/routes/home\\.tsx|^app/routes/ssh/", "module": "登录/首页/SSH" },
+      { "match": "^app/routes/machines/", "module": "设备" },
+      { "match": "^app/routes/users/", "module": "用户" },
+      { "match": "^app/routes/acls/", "module": "ACL" },
+      { "match": "^app/routes/dns/", "module": "DNS" },
+      { "match": "^app/routes/settings/", "module": "设置" },
+      { "match": "^app/utils/", "module": "工具" },
+      { "match": "^app/server/", "module": "服务端可见消息" }
+    ],
+    "moduleOrder": ["入口/全局", "布局", "通用组件", "登录/首页/SSH", "设备", "用户", "ACL", "DNS", "设置", "工具", "服务端可见消息", "其他"]
+  },
+  "textAttributeNames": [
+    "title",
+    "description",
+    "label",
+    "submitLabel",
+    "alt",
+    "aria-label",
+    "aria-description",
+    "placeholder"
+  ],
+  "serverMessageCalls": ["ok", "invalid", "ActionError", "disabled", "PageError", "headscaleErrorMessage"],
+  "wholeFileNoChineseSkipDirs": ["app/components", "app/server"],
+  "protectedPaths": [
+    { "prefix": "docs/", "reason": "文档站，不汉化" },
+    { "prefix": "cmd/", "reason": "Go 命令，不汉化" },
+    { "prefix": "internal/", "reason": "Go 内部实现，不汉化" },
+    { "prefix": ".github/", "reason": "CI 配置，不汉化" },
+    { "prefix": "scripts/", "reason": "脚本，不汉化" },
+    { "prefix": "tests/harness/", "reason": "截图脚本内部，只在断言清单里同步" },
+    { "prefix": "app/server/config/", "reason": "启动配置错误只进日志，不翻（§9.26）" },
+    { "prefix": "app/server/hp-agent.ts", "reason": "Agent 内部 Error 同时进日志（§9.11）" },
+    { "prefix": "app/server/oidc/provider.ts", "reason": "OIDC 错误码，不翻" }
+  ],
+  "hazards": [
+    {
+      "id": "unknown-sentinel",
+      "kind": "sentinel",
+      "text": "\"Unknown\"",
+      "match": "\\bUnknown\\b",
+      "reason": "Unknown 同时是显示值与比较哨兵：isUpdateAvailable 里 current === \"Unknown\"。要么两处同改，要么渲染层映射为「未知」而内部保留哨兵（§9.1）。",
+      "expectedFiles": ["app/utils/", "app/routes/machines/"]
+    },
+    {
+      "id": "tagged-devices-username",
+      "kind": "sentinel",
+      "text": "tagged-devices",
+      "match": "tagged-devices",
+      "reason": "isTaggedDevicesUser 比较 Headscale 返回的原始用户名，翻了逻辑就坏；只翻 getUserDisplayName 的返回值（§9.2）。",
+      "expectedFiles": ["app/utils/user.ts"]
+    },
+    {
+      "id": "acl-policy-json-object",
+      "kind": "asserted",
+      "text": "The policy must be a JSON object",
+      "reason": "被 tests/unit/utils/acl-policy.test.ts 断言；翻译必须同步测试（§9.3）。",
+      "expectedFiles": ["tests/unit/utils/acl-policy.test.ts"]
+    },
+    {
+      "id": "acl-policy-empty",
+      "kind": "sentinel",
+      "text": "policy is empty",
+      "reason": "策略解析的判定字符串，可能被比较，改前先全仓搜索（§9.31）。",
+      "expectedFiles": ["app/utils/acl-policy.ts"]
+    },
+    {
+      "id": "tag-owned-display",
+      "kind": "sentinel",
+      "text": "Tag-owned",
+      "match": "Tag-owned",
+      "reason": "只改 getUserDisplayName 的返回值这一处；不要跟着改任何比较逻辑（§9.2）。",
+      "expectedFiles": ["app/utils/user.ts"]
+    },
+    {
+      "id": "machine-gone",
+      "kind": "asserted",
+      "text": "This machine no longer exists.",
+      "reason": "被 tests/integration/headplane/machines.test.ts 断言（§Step 5）。",
+      "expectedFiles": ["tests/integration/headplane/machines.test.ts"]
+    },
+    {
+      "id": "key-expiry-version",
+      "kind": "asserted",
+      "text": "Turning off key expiry needs Headscale 0.29 or newer.",
+      "reason": "被 tests/integration/headplane/machines.test.ts 断言（§Step 5）。",
+      "expectedFiles": ["tests/integration/headplane/machines.test.ts"]
+    },
+    {
+      "id": "reach-headscale",
+      "kind": "asserted",
+      "text": "Couldn't reach Headscale. Check that it's running and try again.",
+      "reason": "来自 error-client.ts，被 tests/integration/headscale/contract.test.ts 断言；headscaleErrorMessage 自己写的两句可翻（§9.7）。",
+      "expectedFiles": ["tests/integration/headscale/contract.test.ts"]
+    },
+    {
+      "id": "tag-must-start",
+      "kind": "sentinel",
+      "text": "Tag must start with the string 'tag:'",
+      "reason": "Headscale 上游错误，透传显示，不翻（§3.2、§9.7）。",
+      "expectedFiles": []
+    },
+    {
+      "id": "agent-auth-key-timeout",
+      "kind": "sentinel",
+      "text": "Headscale didn't create an auth key in time",
+      "reason": "hp-agent 内部 Error，同时进日志与同步失败提示，建议保留英文（§9.11）。",
+      "expectedFiles": ["tests/integration/agent/faults.test.ts"]
+    },
+    {
+      "id": "url-state-logout",
+      "kind": "sentinel",
+      "text": "?s=logout",
+      "match": "[?&]s=(?:logout|error_[A-Za-z0-9_]*)",
+      "reason": "URL 状态值，不是文案；翻了登录后会不跳转或 OIDC 回跳异常（§9.9）。",
+      "expectedFiles": []
+    },
+    {
+      "id": "url-state-error-prefix",
+      "kind": "sentinel",
+      "text": "error_",
+      "match": "\\berror_[A-Za-z0-9_]+\\b",
+      "reason": "URL 状态值前缀（§9.9）。",
+      "expectedFiles": []
+    },
+    {
+      "id": "intent-values",
+      "kind": "sentinel",
+      "text": "intent",
+      "match": "intent=(?:\\w+)|name=[\"']intent[\"']",
+      "reason": "表单 intent 是路由分发值，不是文案（§3.2）。",
+      "expectedFiles": []
+    },
+    {
+      "id": "acl-enum-action",
+      "kind": "sentinel",
+      "text": "accept check deny reject",
+      "match": "[\"'](?:accept|check|deny|reject)[\"']",
+      "reason": "ACL 枚举会写回策略；只翻旁边的说明文字（§9.8）。",
+      "expectedFiles": []
+    },
+    {
+      "id": "route-enum-direction",
+      "kind": "sentinel",
+      "text": "up down",
+      "match": "[\"'](?:up|down)[\"']",
+      "reason": "路由方向枚举（§9.8）。",
+      "expectedFiles": []
+    },
+    {
+      "id": "policy-keys",
+      "kind": "sentinel",
+      "text": "groups tagOwners hosts acls ssh grants autoApprovers nodeAttrs tests",
+      "match": "[\"'](?:groups|tagOwners|hosts|acls|ssh|grants|autoApprovers|nodeAttrs|tests|src|dst|srcPosture|acceptEnv|checkPeriod|via|app)[\"']\\s*:",
+      "reason": "HuJSON 策略键，写回策略时不能动（§3.2）。",
+      "expectedFiles": []
+    },
+    {
+      "id": "role-ids",
+      "kind": "sentinel",
+      "text": "network_admin it_admin read_machines write_policy",
+      "match": "[\"'](?:owner|admin|network_admin|it_admin|auditor|viewer|member)[\"']|read_machines|write_policy",
+      "reason": "角色 id 与权限能力 id 存在数据库里；只翻显示名，两处一起改（§9.27）。",
+      "expectedFiles": ["app/routes/users/dialogs/reassign-user.tsx", "app/routes/users/headplane-user-row.tsx"]
+    }
+  ],
+  "screenshotSelectors": [
+    "Sign in to Headplane",
+    "Sign in",
+    "Link your account",
+    "Link account",
+    "Connect your devices",
+    "Windows",
+    "Connected",
+    "Create key",
+    "Add machine",
+    "Edit routes",
+    "Change role"
+  ],
+  "assertedInTests": [
+    { "text": "This machine no longer exists.", "file": "tests/integration/headplane/machines.test.ts" },
+    { "text": "Turning off key expiry needs Headscale 0.29 or newer.", "file": "tests/integration/headplane/machines.test.ts" },
+    { "text": "The policy must be a JSON object", "file": "tests/unit/utils/acl-policy.test.ts" },
+    { "text": "Couldn't reach Headscale. Check that it's running and try again.", "file": "tests/integration/headscale/contract.test.ts" },
+    { "text": "Headscale didn't create an auth key in time", "file": "tests/integration/agent/faults.test.ts" },
+    { "text": "Tag must start with the string 'tag:'", "file": "tests/integration/headscale/contract.test.ts" }
+  ],
+  "i18nFrameworks": ["i18next", "react-intl", "@lingui/core", "next-intl", "react-i18next", "@formatjs/intl"],
+  "whitelistPatterns": [
+    { "id": "url", "pattern": "^(?:https?:\\/\\/|mailto:|\\/|\\.\\.?\\/|#)", "reason": "URL / 路径 / 锚点" },
+    { "id": "config-key", "pattern": "^[a-z][a-z0-9_]*(?:\\.[a-z0-9_]+)+$", "reason": "配置键" },
+    { "id": "secret-format", "pattern": "^(?:hskey|tskey)-", "reason": "密钥格式" },
+    { "id": "version", "pattern": "^v?\\d+(?:\\.\\d+){1,3}(?:[-+][\\w.]+)?$", "reason": "版本号" },
+    { "id": "ip-cidr", "pattern": "^\\d{1,3}(?:\\.\\d{1,3}){3}(?:\\/\\d{1,2})?$", "reason": "IP / CIDR" },
+    { "id": "dns-record", "pattern": "^(?:A|AAAA|CNAME|TXT|MX|SRV|NS|PTR|CAA)$", "reason": "DNS 记录类型" },
+    { "id": "aria-value", "pattern": "^(?:ascending|descending|none|dialog|alertdialog|true|false|button|link|menu|menuitem|listbox|listitem|navigation|main|presentation|switch|tab|tablist|tabpanel|checkbox|radiogroup|textbox|status|alert|polite|assertive|off)$", "reason": "ARIA 枚举值" },
+    { "id": "identifier", "pattern": "^[a-z][a-z0-9_]*$", "reason": "小写标识符 / 枚举 / 角色 id" },
+    { "id": "log-or-console", "pattern": "^(?:log|console)\\b", "reason": "日志" },
+    { "id": "http-method", "pattern": "^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$", "reason": "HTTP 方法" },
+    { "id": "http-status", "pattern": "^\\d{3} [A-Z][A-Za-z ]+$", "reason": "HTTP 状态行" },
+    { "id": "protocol", "pattern": "^(?:tcp|udp|icmp|https?|ws|wss)$", "reason": "协议名" },
+    { "id": "tag-syntax", "pattern": "^tag:[a-z0-9-]+(?::[\\d,-]+)?$", "reason": "标签语法" },
+    { "id": "autogroup", "pattern": "^autogroup:[a-z:-]+$", "reason": "autogroup 枚举" },
+    { "id": "group-ref", "pattern": "^group:[\\w-]+$", "reason": "组引用语法" }
+  ],
+  "exampleValues": [
+    "ts.net",
+    "example.com",
+    "corp.example.com",
+    "my-new-user",
+    "office",
+    "tag:web:80,443",
+    "tag:server",
+    "hskey-authreq-XXXX",
+    "database",
+    "file",
+    "headscale apikeys create",
+    "curl -fsSL ...",
+    "tagOwners",
+    "groups",
+    "policy.mode",
+    "dns.extra_records_path",
+    "sub",
+    "/ts2021",
+    "405 Method Not Allowed"
+  ],
+  "externalLinks": [
+    { "url": "https://tailscale.com/kb/1372/manage-devices", "anchor": "文档 / 管理设备" },
+    { "url": "https://tailscale.com/kb/1018/acls", "anchor": "ACL 文档" },
+    { "url": "https://tailscale.com/kb/1068/acl-tags", "anchor": "标签文档" },
+    { "url": "https://tailscale.com/kb/1193/tailscale-ssh", "anchor": "Tailscale SSH" },
+    { "url": "https://tailscale.com/kb/1085/auth-keys/", "anchor": "认证密钥" },
+    { "url": "https://tailscale.com/kb/1138/user-roles", "anchor": "用户角色" },
+    { "url": "https://tailscale.com/kb/1054/dns", "anchor": "DNS" },
+    { "url": "https://tailscale.com/kb/1019/subnets", "anchor": "子网路由" },
+    { "url": "https://tailscale.com/kb/1103/exit-nodes", "anchor": "出口节点" },
+    { "url": "https://tailscale.com/kb/1111/ephemeral-nodes", "anchor": "临时节点" },
+    { "url": "https://tailscale.com/kb/1324/grants", "anchor": "Grant" },
+    { "url": "https://headscale.net/stable/ref/acls/", "anchor": "Headscale ACL" },
+    { "url": "https://headscale.net/stable/ref/dns", "anchor": "Headscale DNS" },
+    { "url": "https://headscale.net/stable/ref/oidc", "anchor": "Headscale OIDC" },
+    { "url": "https://headplane.net/features/agent", "anchor": "Agent 文档" },
+    { "url": "https://headplane.net/features/ssh", "anchor": "浏览器 SSH 文档" },
+    { "url": "https://headplane.net/features/sso#troubleshooting", "anchor": "故障排查" },
+    { "url": "https://headplane.net/configuration/integrations", "anchor": "集成配置" }
+  ],
+  "manualChecklist": [
+    "登录页：标题、SSO 按钮、或 分隔词、API 密钥表单、错误提示（输错一个 key）、HTTP 警告",
+    "OIDC：发现失败提示、配置错误列表、登录失败、退出登录",
+    "首页（无面板权限账号）：两步引导、安装命令、状态提示、账号已关联",
+    "设备列表：表头、搜索、筛选器（在线/离线/已过期/出口节点/子网路由器/标签所有）、统计文案、空状态、可更新标记",
+    "设备详情：路由 / 设备 / 地址 / 连接性四个分区，标签 tooltip",
+    "设备对话框：注册、重命名、更改所有者、标签、路由、密钥过期开关、设为过期、移除",
+    "用户：两个表格、角色下拉与说明、关联 / 更改关联 / 编辑组 / 转移所有权 / 删除",
+    "ACL：五个标签页、访问规则 / Grant / SSH 规则 / 主机 / 自动批准器、组 / 标签、编辑文件、预览更改、预览规则、只读提示、注释警告、保存 / 放弃、解析失败提示",
+    "DNS：常规、搜索域、名称服务器、记录、重命名 Tailnet、排序、只读提示",
+    "设置：认证密钥（创建 / 仅标签 / 可重复 / 临时 / 设为过期）、登录限制（域名 / 组 / 用户）、Agent（关闭原因 / 等待批准 / 同步失败 / 覆盖情况）",
+    "错误页：停掉 Headscale 后打开任意页面；无权限；404；未知错误",
+    "SSH：离线页、未启用 Agent、未 SSO、未关联、找不到设备、连接状态",
+    "页脚：赞助句、版本号、显示/隐藏服务器 URL",
+    "无障碍：Tab 键焦点顺序、屏幕阅读器念出的 aria-label",
+    "窄屏：导航折叠菜单、表格横向滚动",
+    "主题：浅色 / 深色 / 跟随系统"
+  ]
+}

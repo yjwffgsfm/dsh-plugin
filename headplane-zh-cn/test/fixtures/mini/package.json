@@ -1,0 +1,20 @@
+{
+  "name": "headplane",
+  "version": "0.8.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2 <25"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "^1.0.0",
+    "react": "^18.3.1"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "build": "vite build",
+    "harness": "playwright test"
+  }
+}

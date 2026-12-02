@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="三步流程：扫描界面文案、按模块替换并预览差异、校验结果">
+  <defs>
+    <linearGradient id="hpv-bg" x1="0" y1="0" x2="640" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f4f7fc"/>
+      <stop offset="1" stop-color="#eaeff8"/>
+    </linearGradient>
+    <linearGradient id="hpv-blue" x1="0" y1="0" x2="0" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6aa9ff"/>
+      <stop offset="1" stop-color="#3f74d6"/>
+    </linearGradient>
+    <linearGradient id="hpv-green" x1="0" y1="0" x2="0" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8fd0b0"/>
+      <stop offset="1" stop-color="#4fa381"/>
+    </linearGradient>
+    <mask id="hpv-cut">
+      <rect width="640" height="300" fill="#fff"/>
+      <path d="M470 210h130v70H470z" fill="#000"/>
+    </mask>
+  </defs>
+
+  <rect width="640" height="300" fill="url(#hpv-bg)"/>
+
+  <g opacity="0.5" stroke="#c9d6ea" stroke-width="1">
+    <path d="M32 260h576"/>
+  </g>
+
+  <g>
+    <rect x="36" y="52" width="168" height="150" rx="16" fill="#ffffff" stroke="#d5e0f2" stroke-width="2"/>
+    <rect x="54" y="74" width="132" height="14" rx="7" fill="#c9d6ea"/>
+    <rect x="54" y="100" width="96" height="10" rx="5" fill="url(#hpv-blue)" opacity="0.85"/>
+    <rect x="54" y="120" width="118" height="10" rx="5" fill="url(#hpv-blue)" opacity="0.55"/>
+    <rect x="54" y="140" width="76" height="10" rx="5" fill="url(#hpv-blue)" opacity="0.85"/>
+    <rect x="54" y="164" width="132" height="22" rx="11" fill="#eef3fb" stroke="#d5e0f2" stroke-width="1.5"/>
+    <circle cx="70" cy="175" r="5" fill="none" stroke="#7f94b4" stroke-width="2"/>
+    <path d="M74 179l6 6" stroke="#7f94b4" stroke-width="2" stroke-linecap="round"/>
+    <rect x="90" y="171" width="64" height="8" rx="4" fill="#c9d6ea"/>
+  </g>
+
+  <g stroke="#93a9c9" stroke-width="3" stroke-linecap="round" fill="none">
+    <path d="M218 128h34"/>
+    <path d="M246 121l8 7-8 7"/>
+  </g>
+
+  <g>
+    <rect x="266" y="40" width="184" height="176" rx="16" fill="#ffffff" stroke="#d5e0f2" stroke-width="2"/>
+    <rect x="286" y="62" width="144" height="12" rx="6" fill="#c9d6ea"/>
+    <rect x="286" y="88" width="144" height="30" rx="8" fill="#fdf1ef" stroke="#f0cfc8" stroke-width="1.5"/>
+    <rect x="296" y="98" width="86" height="9" rx="4.5" fill="#d98a78"/>
+    <rect x="286" y="126" width="144" height="30" rx="8" fill="#eef7f1" stroke="#cde5d6" stroke-width="1.5"/>
+    <rect x="296" y="136" width="104" height="9" rx="4.5" fill="#5ba886"/>
+    <g fill="#b9c9e0">
+      <rect x="286" y="170" width="64" height="8" rx="4"/>
+      <rect x="286" y="186" width="118" height="8" rx="4"/>
+    </g>
+    <g transform="translate(422 34)">
+      <circle cx="0" cy="0" r="13" fill="url(#hpv-blue)"/>
+      <path d="M-5 0l4 4 7-8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <g stroke="#93a9c9" stroke-width="3" stroke-linecap="round" fill="none">
+    <path d="M466 128h34"/>
+    <path d="M494 121l8 7-8 7"/>
+  </g>
+
+  <g mask="url(#hpv-cut)">
+    <rect x="514" y="46" width="92" height="170" rx="14" fill="#ffffff" stroke="#d5e0f2" stroke-width="2"/>
+    <rect x="528" y="66" width="64" height="10" rx="5" fill="#c9d6ea"/>
+    <g fill="#e4ecf7">
+      <rect x="528" y="90" width="64" height="8" rx="4"/>
+      <rect x="528" y="106" width="48" height="8" rx="4"/>
+      <rect x="528" y="122" width="58" height="8" rx="4"/>
+      <rect x="528" y="138" width="40" height="8" rx="4"/>
+      <rect x="528" y="154" width="56" height="8" rx="4"/>
+    </g>
+  </g>
+
+  <g transform="translate(470 206)">
+    <rect x="0" y="0" width="132" height="60" rx="14" fill="url(#hpv-green)"/>
+    <circle cx="34" cy="30" r="15" fill="#ffffff" opacity="0.92"/>
+    <path d="M26 30l6 6 11-12" stroke="#3f8f6d" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#ffffff" opacity="0.9">
+      <rect x="60" y="21" width="54" height="8" rx="4"/>
+      <rect x="60" y="36" width="38" height="8" rx="4"/>
+    </g>
+  </g>
+</svg>

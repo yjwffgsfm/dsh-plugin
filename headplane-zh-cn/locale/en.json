@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Headplane Chinese localization",
+    "description": "Simplified Chinese localization for Headplane's web interface: inspect the checkout and version, scan UI English grouped by module, look up terms and forbidden translations, apply exact string replacements (diff-only by default, with backups and rollback), and re-check leftover English plus test assertions. Provides the headplane_zh_cn and headplane_zh_cn_apply tools and registers the headplane-zh-cn skill. Nothing is written unless you ask for it.",
+    "detail": "docs/DETAIL.md"
+  }
+}
