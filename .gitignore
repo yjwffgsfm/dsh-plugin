@@ -1,0 +1,39 @@
+# ── 依赖 ────────────────────────────────────────────
+**/node_modules/*
+# 例外：tailscale-android-zh-cn 的测试替身是刻意提交的
+# （git 要求被排除目录的每一级父目录都重新包含，故分两行）
+!tailscale-android-zh-cn/node_modules/@deepseek-ai/
+!tailscale-android-zh-cn/node_modules/@deepseek-ai/dsh-tools/
+
+# ── 日志与临时文件 ──────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+*.tmp
+*.bak
+~$*
+*.orig
+*.rej
+.cache/
+
+# ── 构建与测试产物 ──────────────────────────────────
+dist/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# ── 环境变量与本地配置 ──────────────────────────────
+.env
+.env.*
+!.env.example
+*.local
+
+# ── 编辑器与系统 ────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
