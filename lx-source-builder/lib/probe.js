@@ -1,20 +1,28 @@
 /**
- * 探针：在 vm 沙箱里把音源脚本跑起来，看它注册了什么、向哪里要歌。
+ * 探针：在 vm 沙箱里把音源脚本跑起来，看它注册了什么、向哪里要歌；并负责调度这些脚本。
  *
  * 这些脚本基本都混淆过（jsjiami / obfuscator.io），静态抠不出后端地址。但它们的接口很窄：
  * 拿到 `globalThis.lx` 之后只会 on('request') 收活、send('inited') 报能力、用 lx.request
  * 发请求。所以把 lx 换成我们自己的一套，脚本照跑，能力清单和它真正请求的 URL 就都录下来了。
  *
- * 隔离程度要说清楚：vm 是「同一进程内的隔离上下文」，不是安全边界（Node 官方文档同样结论）。
- * 这里能做的是把宿主全局收窄到脚本真正需要的几个，断开 `constructor` 原型链，并在跑完后
- * 清掉脚本留下的定时器 —— 挡住误伤，不假装能挡住刻意越狱。真要跑不可信代码得换 worker
- * 加权限模型，那是另一套架构。
+ * 隔离分两层：
+ *   - 进程层：脚本一律在常驻子进程（`--worker`）里跑，一个进程崩溃只丢它手上的那一个脚本，
+ *     父进程拿到的是一条 `loaded: false` 的失败条目。常驻是因为本机一次启动要 105 ms，
+ *     一百多个脚本光启动就十几秒。
+ *   - 上下文层：子进程内部用 vm 把脚本要的全局收窄到几个，把 `lx` 表面的原型链拆掉，
+ *     跑完清掉脚本留下的定时器。vm 只是同进程内的隔离上下文，不是安全边界，这里挡的是误伤。
  */
 import vm from 'node:vm'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { readFile } from 'node:fs/promises'
+import { createInterface } from 'node:readline'
+import { cpus } from 'node:os'
+import { fileURLToPath } from 'node:url'
 import { inflateSync, inflateRawSync, deflateSync, deflateRawSync } from 'node:zlib'
 import { createHash, randomBytes, publicEncrypt, createCipheriv, createDecipheriv } from 'node:crypto'
-import { httpRequest, describeError } from './net.js'
+import { httpRequest, describeError, mapLimit } from './io.js'
 
 /**
  * 默认测试曲目。
@@ -22,7 +30,8 @@ import { httpRequest, describeError } from './net.js'
  * QQ 音乐上有周杰伦《青花瓷》和 S.H.E《热带雨林》的原版；网易云没有这两首的原版
  * （版权原因，搜出来全是翻唱），所以 wy 用的是同名、时长接近原曲的完整录音 ——
  * 测的是「这个后端能不能给出整首歌」，不是「有没有这两首的版权」。
- * 没有曲目的平台（kw / kg / mg）会跳过并在报告里标「未测」。
+ * 五个平台各配两首：没有曲目的平台会被整段跳过，报告里只能写「缺测试曲目」，
+ * 那个平台的后端就一条也进不了产物 —— 缺的就是酷狗、酷我、咪咕这类。
  */
 export const DEFAULT_TRACKS = {
   wy: [
@@ -33,12 +42,27 @@ export const DEFAULT_TRACKS = {
     { songmid: '002qU5aY3Qu24y', name: '青花瓷', singer: '周杰伦' },
     { songmid: '003uqixR0MtCUw', name: '热带雨林', singer: 'S.H.E' },
   ],
-  kw: [],
-  kg: [],
-  mg: [],
+  // 酷我要数字 rid（接口参数是 mid），别加 MUSIC_ 前缀
+  kw: [
+    { songmid: '23928868', name: '青花瓷', singer: '周杰伦' },
+    { songmid: '493465004', name: '海阔天空', singer: 'BEYOND' },
+  ],
+  // 酷狗要 FileHash
+  kg: [
+    { songmid: '37A8F50A9EC3B267C3CC6BEC633D9C4A', name: '青花瓷', singer: '周杰伦' },
+    { songmid: 'C41E80A18D1448FA47086372999C7F43', name: '海阔天空', singer: 'BEYOND' },
+  ],
+  // 咪咕要 copyrightId
+  mg: [
+    { songmid: '60054701991', name: '青花瓷', singer: '周杰伦' },
+    { songmid: '6005751RNVE', name: '海阔天空', singer: 'BEYOND' },
+  ],
 }
 
 const LX_EVENT_NAMES = { request: 'request', inited: 'inited', updateAlert: 'updateAlert' }
+
+/** 当前在跑的 slot（平台×曲目）；请求归因靠它，别让同一脚本的并发请求记到别人头上。 */
+const slotStore = new AsyncLocalStorage()
 
 function headersToObject(headers) {
   const out = {}
@@ -60,8 +84,8 @@ function cryptoShim() {
   const isEcb = (mode) => String(mode || 'cbc').toLowerCase().includes('ecb')
   // LX 允许 16 / 24 / 32 字节三种密钥，截断成 16 会让 192/256 位的后端全解错
   const algo = (key) => {
-    const bits = toBuf(key).length >= 32 ? 256 : toBuf(key).length >= 24 ? 192 : 128
-    return `aes-${bits}`
+    const bytes = toBuf(key).length
+    return `aes-${bytes >= 32 ? 256 : bytes >= 24 ? 192 : 128}`
   }
   return {
     md5: detachPrototype((v) => createHash('md5').update(toBuf(v)).digest('hex')),
@@ -84,7 +108,7 @@ function cryptoShim() {
 
 /**
  * 定时器垫片：记下脚本开过的每一个定时器，探完统一清掉。
- * 音源脚本常留一个心跳 interval，不清理会让宿主进程一直挂着。
+ * 音源脚本常留一个心跳 interval，不清理会让进程一直挂着。
  */
 function createTimers() {
   const active = new Map()
@@ -145,7 +169,8 @@ function buildSandbox(record, options, script) {
   })
   lx.request = detachPrototype((url, reqOptions, callback) => {
     const opts = reqOptions || {}
-    const entry = { url: String(url), method: (opts.method || 'GET').toUpperCase(), status: 0, error: '' }
+    const slot = slotStore.getStore()
+    const entry = { url: String(url), method: (opts.method || 'GET').toUpperCase(), status: 0, error: '', slot: slot ? slot.id : -1 }
     record.requests.push(entry)
 
     if (requestCount++ >= requestBudget) {
@@ -193,9 +218,7 @@ function buildSandbox(record, options, script) {
   }
 
   // 混淆脚本会调 console 上任意名字的方法（table / trace / group…），用 Proxy 全接住
-  const consoleStub = new Proxy({}, {
-    get: (_target, key) => (key === 'then' ? undefined : () => {}),
-  })
+  const consoleStub = new Proxy({}, { get: (_target, key) => (key === 'then' ? undefined : () => {}) })
 
   // 只放脚本真正会碰的全局。Object / Array / Promise / JSON / Math / Date 这些让 context
   // 用自己的 realm 内建，别把宿主的那份塞进来。
@@ -218,36 +241,10 @@ function buildSandbox(record, options, script) {
   return { context: vm.createContext(sandbox), timers }
 }
 
-/** 从录到的请求里估一个后端基址：origin + 前 1~2 段固定路径。 */
-function guessEndpoint(url) {
-  try {
-    const u = new URL(url)
-    const segments = u.pathname.split('/').filter(Boolean)
-    const fixed = segments.filter((s) => !/^\d+$/.test(s) && !/^[0-9a-f]{16,}$/i.test(s)).slice(0, 2)
-    return u.origin + (fixed.length ? '/' + fixed.join('/') + '/' : '/')
-  } catch {
-    return ''
-  }
-}
-
-/**
- * 跑一个脚本。
- * @param {{ path: string, file: string, group?: string, source?: string,
- *   meta?: { name?: string, version?: string, author?: string, description?: string, homepage?: string } }} script
- * @param {{ text?: string, tracks?: Record<string, any[]>, runTimeout?: number,
- *   requestTimeout?: number, handlerTimeout?: number, maxRequests?: number }} options
- */
+/** 跑一个脚本。 */
 export async function probeScript(script, options = {}) {
   const text = options.text
-  const result = {
-    source: script.source || '',
-    group: script.group || '',
-    file: script.file,
-    loaded: false,
-    error: '',
-    platforms: {},
-    attempts: [],
-  }
+  const result = { source: script.source || '', group: script.group || '', file: script.file, loaded: false, error: '', platforms: {}, attempts: [] }
   if (!text) {
     result.error = '没有脚本文本'
     return result
@@ -255,7 +252,6 @@ export async function probeScript(script, options = {}) {
 
   const record = { handlers: {}, sent: [], requests: [] }
   const tracks = options.tracks || DEFAULT_TRACKS
-
   const { context, timers } = buildSandbox(record, options, script)
   try {
     vm.runInContext(text, context, { filename: script.file, timeout: options.runTimeout || 15000 })
@@ -272,8 +268,56 @@ export async function probeScript(script, options = {}) {
   }
 }
 
+/** 一个 slot = 一次「某个平台 × 某首测试曲目」的取链。 */
+async function runSlot(record, slot, options) {
+  const { platform, quality, track, id } = slot
+  const before = record.requests.length
+  const attempt = { platform, quality, track: track.songmid, ok: false, url: '', error: '' }
+  const handler = record.handlers[LX_EVENT_NAMES.request]
+
+  try {
+    const info = {
+      type: quality,
+      musicInfo: {
+        songmid: track.songmid, songId: track.songmid, id: track.songmid, hash: track.songmid,
+        name: track.name, singer: track.singer, source: platform,
+      },
+    }
+    // 两个 promise 都要吃掉自己的 rejection：race 输掉的那一个如果没人接，
+    // 就是一个 unhandledRejection，会把整个进程带走。
+    const handlerPromise = Promise.resolve(slotStore.run({ id }, () => handler({ source: platform, action: 'musicUrl', info })))
+    handlerPromise.catch(() => {})
+
+    let timer = null
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('处理器超时')), options.handlerTimeout || 20000)
+    })
+    timeoutPromise.catch(() => {})
+
+    let value
+    try {
+      value = await Promise.race([handlerPromise, timeoutPromise])
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+    const url = typeof value === 'string' ? value : (value && (value.url || value.data)) || ''
+    if (/^https?:\/\//i.test(String(url))) {
+      attempt.ok = true
+      attempt.url = String(url)
+    } else {
+      attempt.error = '没返回 http 直链：' + JSON.stringify(value).slice(0, 160)
+    }
+  } catch (error) {
+    attempt.error = describeError(error) || '处理器报错'
+  }
+
+  attempt.requests = record.requests.slice(before)
+    .filter((r) => r.slot === id)
+    .map((r) => ({ url: r.url, status: r.status, method: r.method, error: r.error }))
+  return attempt
+}
+
 async function collectCapabilities(record, result, tracks, options) {
-  // 能力清单
   const inited = record.sent.filter((s) => s.name === 'inited').pop()
   const sources = (inited && inited.data && inited.data.sources) || {}
   for (const [platform, info] of Object.entries(sources)) {
@@ -298,82 +342,290 @@ async function collectCapabilities(record, result, tracks, options) {
 
   // 每个平台挑最高音质测一次；一百多张网撒下去没必要
   const order = ['flac24bit', 'flac', '320k', '128k']
+  const slots = []
   for (const [platform, qualities] of Object.entries(result.platforms)) {
     const quality = order.find((q) => qualities.includes(q)) || qualities[0]
     const allTracks = tracks[platform] || []
-    // 配了几首就测几首：多首歌投票比单曲更能说明问题
     const list = options.tracksPerPlatform ? allTracks.slice(0, options.tracksPerPlatform) : allTracks
     if (!list.length) {
       result.attempts.push({ platform, quality, ok: false, skipped: true, error: '没有测试曲目' })
       continue
     }
-    for (const track of list) {
-      const before = record.requests.length
-      const attempt = { platform, quality, track: track.songmid, ok: false, url: '', error: '' }
-      try {
-        const info = {
-          type: quality,
-          musicInfo: {
-            songmid: track.songmid, songId: track.songmid, id: track.songmid, hash: track.songmid,
-            name: track.name, singer: track.singer, source: platform,
-          },
-        }
-        // 两个 promise 都要吃掉自己的 rejection：race 输掉的那一个如果没人接，
-        // 就是一个 unhandledRejection，会把整个进程带走。
-        const handlerPromise = Promise.resolve(handler({ source: platform, action: 'musicUrl', info }))
-        handlerPromise.catch(() => {})
-
-        let timer = null
-        const timeoutPromise = new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error('处理器超时')), options.handlerTimeout || 20000)
-        })
-        timeoutPromise.catch(() => {})
-
-        let value
-        try {
-          value = await Promise.race([handlerPromise, timeoutPromise])
-        } finally {
-          if (timer) clearTimeout(timer)
-        }
-        const url = typeof value === 'string' ? value : (value && (value.url || value.data)) || ''
-        if (/^https?:\/\//i.test(String(url))) {
-          attempt.ok = true
-          attempt.url = String(url)
-        } else {
-          attempt.error = '没返回 http 直链：' + JSON.stringify(value).slice(0, 160)
-        }
-      } catch (error) {
-        attempt.error = describeError(error) || '处理器报错'
-      }
-      attempt.requests = record.requests.slice(before).map((r) => ({ url: r.url, status: r.status, error: r.error }))
-      result.attempts.push(attempt)
-    }
+    // 配了几首就测几首：多首歌投票比单曲更能说明问题
+    for (const track of list) slots.push({ platform, quality, track, id: slots.length })
   }
 
+  const width = Math.max(1, Math.min(3, options.slotConcurrency || 2))
+  const attempts = await mapLimit(slots, width, (slot) => runSlot(record, slot, options))
+  result.attempts.push(...attempts)
   return result
 }
 
-/** 一串脚本串行跑（并发会让限流和风控判断失真）。单条出错不拖垮整批。 */
-export async function probeAll(scripts, options = {}) {
-  const out = []
+/* ── 常驻子进程池 ─────────────────────────────────────────────────────────── */
+
+const WORKER_ENTRY = fileURLToPath(new URL('./probe.js', import.meta.url))
+
+function childEnv() {
+  const env = { ...process.env }
+  // 宿主本身可能就是 Electron 可执行文件，子进程要明确按 node 跑
+  if (process.versions && process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
+  return env
+}
+
+/** 只把可序列化的部分交给子进程：`log` 这类函数跨不过进程边界。 */
+function serializeOptions(options = {}) {
+  return {
+    tracks: options.tracks,
+    runTimeout: options.runTimeout,
+    requestTimeout: options.requestTimeout,
+    handlerTimeout: options.handlerTimeout,
+    maxRequests: options.maxRequests,
+    tracksPerPlatform: options.tracksPerPlatform,
+    fallbackPlatforms: options.fallbackPlatforms,
+    slotConcurrency: options.slotConcurrency,
+  }
+}
+
+/**
+ * 一个 slot 里脚本常常串行问好几次接口（搜索 → 换 id → 取直链），
+ * 硬超时只按「一次请求」算会把正常脚本误判成卡死。
+ */
+const SERIAL_REQUESTS_PER_SLOT = 3
+
+/**
+ * 子进程的硬超时：加载 + 每个 slot 至少跑一轮处理器时间，再留一段启动开销。
+ * 超了直接杀掉，判这个脚本失败 —— 比让整个流水线挂死强。
+ */
+export function probeTimeout(options = {}) {
+  if (options.probeTimeout) return options.probeTimeout
+  const tracks = options.tracks || DEFAULT_TRACKS
+  const perTrack = (options.handlerTimeout || 20000) + (options.requestTimeout || 12000) * SERIAL_REQUESTS_PER_SLOT
+  const width = Math.max(1, Math.min(3, options.slotConcurrency || 2))
+  let slots = 0
+  for (const list of Object.values(tracks)) {
+    if (!Array.isArray(list)) continue
+    slots += options.tracksPerPlatform ? Math.min(list.length, options.tracksPerPlatform) : list.length
+  }
+  if (!slots) slots = 5
+  const budget = (options.runTimeout || 15000) + Math.ceil(slots / width) * perTrack + 15000
+  return Math.min(Math.max(budget, 45000), 600000)
+}
+
+function failureResult(script, error) {
+  return {
+    source: (script && script.source) || '',
+    group: (script && script.group) || '',
+    file: (script && script.file) || '',
+    loaded: false,
+    error,
+    platforms: {},
+    attempts: [],
+  }
+}
+
+/**
+ * 常驻探针池。
+ *
+ * 每个 worker 从 stdin 收一行 JSON、往 stdout 回一行 JSON；父进程一次只给它一个 job，
+ * 所以不需要 id 对账以外的并发控制。worker 崩了只丢手上那一个 job，池自动补员。
+ */
+export function createPool(size, options = {}) {
   const log = options.log || (() => {})
-  for (let i = 0; i < scripts.length; i++) {
-    const script = scripts[i]
-    log(`探测 ${i + 1}/${scripts.length}：${script.group ? script.group + '/' : ''}${script.file}`)
+  const maxJobs = options.workerMaxJobs || 24
+  const lifetime = options.workerLifetime || 120000
+  const slots = new Set()
+  const queue = []
+  let seq = 0
+  let closed = false
+
+  const spawnSlot = () => {
+    const child = spawn(process.execPath, [WORKER_ENTRY, '--worker'], { stdio: ['pipe', 'pipe', 'pipe'], env: childEnv() })
+    const slot = { child, jobs: 0, startedAt: Date.now(), busy: false, pending: null, dead: false }
+    let tail = ''
+    if (child.stderr) {
+      child.stderr.setEncoding('utf8')
+      child.stderr.on('data', (chunk) => { if (tail.length < 4096) tail += chunk })
+      child.stderr.on('error', () => {})
+    }
+    // 子进程刚退时管道已断，写失败走的是 'error' 事件；没人接就会变成进程级异常
+    child.stdin.on('error', () => {})
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      let msg
+      try { msg = JSON.parse(line) } catch { return }
+      if (!slot.pending || msg.id !== slot.pending.id) return
+      slot.pending.finish(msg)
+    })
+    child.on('error', () => { /* exit 会跟着来 */ })
+    child.on('exit', (code, signal) => {
+      slot.dead = true
+      slots.delete(slot)
+      if (slot.pending) {
+        const detail = tail.trim().split('\n').slice(-2).join(' ')
+        slot.pending.finish({ t: 'fail', error: `子进程退出（退出码 ${code}，信号 ${signal || '无'}）` + (detail ? '：' + detail : '') })
+      }
+      if (!closed) {
+        slots.add(spawnSlot())
+        pump()
+      }
+    })
+    slots.add(slot)
+    return slot
+  }
+
+  const retire = (slot) => {
+    if (slot.dead || slot.busy) return
+    slot.dead = true
+    try { slot.child.stdin.end() } catch { /* 已经关了 */ }
+    try { slot.child.kill() } catch { /* 已经退了 */ }
+  }
+
+  const runOn = (slot, script) => new Promise((resolve) => {
+    const id = ++seq
+    slot.busy = true
+    let settled = false
+    const limit = probeTimeout(options)
+    const timer = setTimeout(() => {
+      // 先把槽摘掉再杀：否则 finish 里的 pump 会把下一单塞进这条已经断掉的管道
+      slot.dead = true
+      slots.delete(slot)
+      try { slot.child.kill('SIGKILL') } catch { /* 已经退了 */ }
+      finish({ t: 'fail', error: `探针超时（${Math.round(limit / 1000)}s）` })
+    }, limit)
+    if (typeof timer.unref === 'function') timer.unref()
+
+    function finish(msg) {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      slot.pending = null
+      slot.busy = false
+      slot.jobs++
+      const result = msg && msg.result ? msg.result : failureResult(script, (msg && msg.error) || '子进程没有返回结果')
+      resolve(result)
+      if (slot.jobs >= maxJobs || Date.now() - slot.startedAt > lifetime) retire(slot)
+      else pump()
+    }
+
+    slot.pending = { id, finish }
     try {
-      const text = await readFile(script.path, 'utf8')
-      out.push(await probeScript(script, { ...options, text }))
+      slot.child.stdin.write(JSON.stringify({
+        t: 'job',
+        id,
+        script: { path: script.path, file: script.file, group: script.group, source: script.source, meta: script.meta, text: script.text },
+        options: serializeOptions(options),
+      }) + '\n')
     } catch (error) {
-      out.push({
-        source: script.source || '',
-        group: script.group || '',
-        file: script.file,
-        loaded: false,
-        error: String((error && error.message) || error),
-        platforms: {},
-        attempts: [],
-      })
+      finish({ t: 'fail', error: '任务写入子进程失败：' + describeError(error) })
+    }
+  })
+
+  function pump() {
+    while (queue.length) {
+      let idle = null
+      for (const slot of slots) if (!slot.busy && !slot.dead) { idle = slot; break }
+      if (!idle) return
+      const job = queue.shift()
+      runOn(idle, job.script).then(job.resolve)
     }
   }
-  return out
+
+  const target = Math.max(1, Math.min(32, Number(size) || 1))
+  for (let i = 0; i < target; i++) spawnSlot()
+
+  return {
+    size: target,
+    run(script) {
+      return new Promise((resolve) => { queue.push({ script, resolve }); pump() })
+    },
+    close() {
+      closed = true
+      while (queue.length) queue.shift().resolve(failureResult({}, '探针池已关闭'))
+      for (const slot of slots) {
+        if (slot.pending) slot.pending.finish({ t: 'fail', error: '探针池已关闭' })
+        try { slot.child.stdin.end() } catch { /* 已经关了 */ }
+        try { slot.child.kill() } catch { /* 已经退了 */ }
+      }
+      slots.clear()
+    },
+  }
 }
+
+/** 默认并发：本机核数减一，2 到 8 之间。 */
+export function defaultConcurrency() {
+  return Math.min(8, Math.max(2, cpus().length - 1))
+}
+
+/**
+ * 一串脚本并发跑（单个脚本内的 slot 也并发）。
+ * 单条出错不拖垮整批：池会给每个失败补一条结构完整的条目。
+ */
+export async function probeAll(scripts, options = {}) {
+  const log = options.log || (() => {})
+  const size = Math.max(1, Math.min(32, Number(options.concurrency) || defaultConcurrency()))
+  const pool = createPool(size, { ...options, log })
+  let done = 0
+  // 并发全部交给池自己的队列；这里只负责读文件与记账
+  try {
+    return await Promise.all(scripts.map(async (script) => {
+      let text = script.text
+      if (text === undefined && script.path) {
+        try { text = await readFile(script.path, 'utf8') } catch { text = '' }
+      }
+      const result = text
+        ? await pool.run({ ...script, text })
+        : failureResult(script, '脚本文件读不出来')
+      done++
+      log(`探测 ${done}/${scripts.length}：${script.group ? script.group + '/' : ''}${script.file}`)
+      return result
+    }))
+  } finally {
+    pool.close()
+  }
+}
+
+/* ── 子进程入口：`node probe.js --worker` ─────────────────────────────────── */
+
+function startWorker() {
+  /** 脚本自己漏出来的异常/拒绝：记一行，别让它升级成进程级致命错误。 */
+  let stray = ''
+  const remember = (value) => { if (!stray) stray = (value && value.message) || String(value) }
+  process.on('unhandledRejection', remember)
+  process.on('uncaughtException', remember)
+
+  // 父进程可能先退出：管道写失败走 'error' 事件，别让它变成异常
+  process.stdout.on('error', () => {})
+  const write = (msg) => { process.stdout.write(JSON.stringify(msg) + '\n') }
+  let chain = Promise.resolve()
+
+  const input = createInterface({ input: process.stdin })
+  input.on('line', (line) => {
+    chain = chain.then(async () => {
+      let job
+      try { job = JSON.parse(line) } catch { return }
+      const script = job.script || {}
+      stray = ''
+      let result
+      try {
+        const text = script.text || (script.path ? await readFile(script.path, 'utf8') : '')
+        result = await probeScript(script, { ...(job.options || {}), text })
+      } catch (error) {
+        result = failureResult(script, '探针异常：' + ((error && error.message) || error))
+      }
+      if (stray) {
+        // 漏网的错误单独记一笔：它能说明这个脚本内部不稳，但不代表它取不到歌 ——
+        // 只有当它一条直链都没拿到时，才把这条错误升级成这个脚本的判定依据。
+        result.strayError = stray
+        const hasUrl = (result.attempts || []).some((a) => a && a.ok)
+        if (!hasUrl && !result.error) result.error = '脚本内部抛出了未处理的错误：' + stray
+      }
+      write({ t: 'done', id: job.id, result })
+    })
+  })
+  input.on('close', () => {
+    // 先把排队的结果写完再退；stdout 是管道，直接 exit 会把缓冲截掉
+    chain.catch(() => {}).then(() => process.stdout.write('', () => process.exit(0)))
+  })
+}
+
+const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (invokedDirectly && process.argv[2] === '--worker') startWorker()

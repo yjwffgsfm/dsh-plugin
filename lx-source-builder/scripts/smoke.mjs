@@ -1,22 +1,23 @@
 /**
- * 离线自检：不联网、不写工作区，只验证纯逻辑与沙箱行为。
+ * 离线自检：不联网（只用 127.0.0.1 的本地服务）、不写工作区（临时目录放 os.tmpdir）。
  *
- * 覆盖：模版四张表渲染（含语法可解析性）、请求折叠、MP3/FLAC/M4A 时长解析、
- * zip 中央目录读取与路径过滤、vm 沙箱的能力采集与原型隔离。
+ * 覆盖：四张表渲染（含语法可解析性）、请求折叠、MP3/FLAC/M4A 时长解析、zip 中央目录与路径
+ * 过滤、vm 沙箱能力采集与原型隔离、常驻探针池（并发/超时/补员）、探测缓存与失效重探。
  *
- * 最后一条隐式断言：脚本里留的 setInterval 如果没被清理，进程不会退出 ——
- * 这个文件跑完能自然结束，就说明定时器清理生效了。
+ * 最后一条隐式断言：脚本里留的 setInterval 如果没被清理，进程不会退出 —— 这个文件跑完能
+ * 自然结束，就说明定时器清理生效了。
  */
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import vm from 'node:vm'
+import { fileURLToPath } from 'node:url'
 
-import { buildSourceFile, backendsFromProbes, buildReportMarkdown, foldRequest } from '../lib/render.js'
-import { probeScript } from '../lib/probe.js'
-import { mp3Seconds, flacSeconds, m4aSeconds } from '../lib/health.js'
-import { readZip } from '../lib/zip.js'
-import { todayString } from '../lib/pipeline.js'
+import { backendsFromProbes, build, buildReportMarkdown, buildSourceFile, flacSeconds, foldRequest, m4aSeconds, mp3Seconds, todayString } from '../lib/build.js'
+import { httpRequest, readZip, setRequestConcurrency } from '../lib/io.js'
+import { createPool, probeScript } from '../lib/probe.js'
 
 let passed = 0
 const check = async (label, fn) => {
@@ -24,6 +25,8 @@ const check = async (label, fn) => {
   passed++
   console.log('  ok  ' + label)
 }
+
+const templateText = await readFile(fileURLToPath(new URL('../assets/template.js', import.meta.url)), 'utf8')
 
 const probe = {
   source: 'lxmusic',
@@ -38,11 +41,7 @@ const probe = {
     track: '259138',
     ok: true,
     url: 'https://cdn.example.com/audio/x.mp3?sign=1',
-    requests: [{
-      url: 'https://api.example.com/api/v1/song/url?id=259138&level=320k&key=abc123',
-      status: 200,
-      method: 'GET',
-    }],
+    requests: [{ url: 'https://api.example.com/api/v1/song/url?id=259138&level=320k&key=abc123', status: 200, method: 'GET' }],
   }],
 }
 
@@ -74,7 +73,6 @@ function storedZip(files) {
     cen.writeUInt16LE(nameBuf.length, 28)
     cen.writeUInt32LE(offset, 42)
     centrals.push(cen, nameBuf)
-
     offset += local.length + nameBuf.length + data.length
   }
   const centralBuf = Buffer.concat(centrals)
@@ -87,8 +85,21 @@ function storedZip(files) {
   return Buffer.concat([...locals, centralBuf, eocd])
 }
 
-// ── 渲染 ────────────────────────────────────────────────────────────────
-const templateText = await readFile(fileURLToPath(new URL('../assets/template.js', import.meta.url)), 'utf8')
+/** 假音源脚本：报能力、拿 lx.request 取一次接口、返回直链。 */
+const fakeScript = (api, delay = 0) => `
+const { EVENT_NAMES, on, send, request } = globalThis.lx
+send(EVENT_NAMES.inited, { sources: { wy: { type: 'music', qualitys: ['320k'] } } })
+on(EVENT_NAMES.request, (p) => new Promise((resolve, reject) => {
+  setTimeout(() => {
+    request('${api}/api/song?id=' + p.info.musicInfo.songmid + '&level=320k', {}, (err, resp) => {
+      if (err) return reject(err)
+      try { resolve(JSON.parse(resp.body).url) } catch (e) { reject(e) }
+    })
+  }, ${delay})
+}))
+`
+
+/* ── 渲染 ─────────────────────────────────────────────────────────────── */
 
 await check('backendsFromProbes 折出一条后端', () => {
   const backends = backendsFromProbes([probe])
@@ -102,6 +113,15 @@ await check('backendsFromProbes 折出一条后端', () => {
   assert.equal(b.keyValue, 'abc123')
 })
 
+await check('同基址同参数同平台的后端合并成一条，留通过率高的', () => {
+  const weak = { ...probe, attempts: [{ ...probe.attempts[0], ok: false, error: '片段' }, probe.attempts[0]] }
+  const strong = { ...probe, attempts: [probe.attempts[0], { ...probe.attempts[0] }] }
+  const backends = backendsFromProbes([probe, weak, strong])
+  assert.equal(backends.length, 1)
+  assert.equal(backends[0].passed, 2)
+  assert.equal(backends[0].total, 2)
+})
+
 await check('foldRequest 丢弃参数全在 body 的 POST', () => {
   assert.equal(foldRequest('https://api.example.com/song', { method: 'POST' }), null)
 })
@@ -110,7 +130,8 @@ await check('内置模版本身可解析', () => {
   new vm.Script(templateText)
 })
 
-await check('四张表按括号配平替换且产物可解析', () => {  const backends = backendsFromProbes([probe])
+await check('四张表按括号配平替换且产物可解析', () => {
+  const backends = backendsFromProbes([probe])
   const out = buildSourceFile({
     templateText,
     backends,
@@ -121,10 +142,17 @@ await check('四张表按括号配平替换且产物可解析', () => {  const b
   })
   new vm.Script(out) // 语法解析，不执行
   assert.match(out, /const SERVERS = \{\n {2}"api_example_com_wy_0": "https:\/\/api\.example\.com",\n\}/)
-  assert.match(out, /const BACKENDS = \[\n {2}\{\n {4}id: "api_example_com_wy_0"/)
   assert.match(out, /const DEFAULT_TIERS = \{\n {2}wy: \[\["api_example_com_wy_0"\]\],\n\}/)
   assert.match(out, /@version 2026\.01\.01/)
   assert.match(out, /@description 自动合成：从 lxmusic@V261208 采集 3 个音源脚本/)
+})
+
+await check('BACKENDS 里一个后端一条紧凑 JSON', () => {
+  const many = [probe, { ...probe, file: 'b.js', attempts: [{ ...probe.attempts[0], track: 'x', requests: [{ ...probe.attempts[0].requests[0], url: 'https://api.example.com/api/v2/song/url?id=x&level=320k' }] }] }]
+  const out = buildSourceFile({ templateText, backends: backendsFromProbes(many), name: '我的音源', date: '2026.01.01', releases: {}, total: 2 })
+  const block = out.slice(out.indexOf('const BACKENDS = ['), out.indexOf('const PLATFORMS'))
+  assert.equal((block.match(/"adapter":"template"/g) || []).length, 2)
+  assert.equal(block.split('\n').filter((line) => line.trim().startsWith('{')).length, 1)
 })
 
 await check('报告表格挨过转义', () => {
@@ -140,7 +168,8 @@ await check('报告表格挨过转义', () => {
   assert.match(md, /采集失败：lxsource（HTTP 403）/)
 })
 
-// ── 时长解析 ────────────────────────────────────────────────────────────
+/* ── 时长解析 ──────────────────────────────────────────────────────────── */
+
 await check('MP3 按比特率折算时长', () => {
   const head = Buffer.alloc(4)
   head.writeUInt8(0xff, 0)
@@ -173,7 +202,8 @@ await check('M4A 读 mvhd 的 timescale/duration', () => {
   assert.equal(m4aSeconds(buf), 300)
 })
 
-// ── zip ────────────────────────────────────────────────────────────────
+/* ── zip ──────────────────────────────────────────────────────────────── */
+
 await check('zip 读出条目并跳过越界路径', () => {
   const zip = storedZip([['V261208/优质/a.js', 'lx'], ['../evil.js', 'x']])
   const entries = readZip(zip)
@@ -186,7 +216,8 @@ await check('zip 拒绝截断的档案', () => {
   assert.throws(() => readZip(Buffer.alloc(10)), /不是有效的 zip/)
 })
 
-// ── 沙箱 ────────────────────────────────────────────────────────────────
+/* ── 沙箱 ──────────────────────────────────────────────────────────────── */
+
 await check('沙箱采集能力清单与直链', async () => {
   const script = `
     const { EVENT_NAMES, on, send } = globalThis.lx
@@ -234,5 +265,135 @@ await check('脚本没有 request 处理器时如实报错', async () => {
 await check('todayString 补零', () => {
   assert.equal(todayString(new Date(2026, 0, 5)), '2026.01.05')
 })
+
+/* ── 常驻探针池 ────────────────────────────────────────────────────────── */
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const oneTrack = { wy: [{ songmid: '1', name: 'a', singer: 'b' }] }
+const poolOptions = { tracks: oneTrack, handlerTimeout: 8000, requestTimeout: 2000 }
+
+await check('池并发跑四个脚本快过串行，结果不串门', async () => {
+  const pool = createPool(2, poolOptions)
+  const started = Date.now()
+  const results = await Promise.all([0, 1, 2, 3].map((i) => pool.run({ file: `f${i}.js`, text: `
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    send(EVENT_NAMES.inited, { sources: { wy: { type: 'music', qualitys: ['320k'] } } })
+    on(EVENT_NAMES.request, () => new Promise((r) => setTimeout(() => r('https://cdn.example.com/${i}.mp3'), 250)))
+  ` })))
+  const elapsed = Date.now() - started
+  pool.close()
+  assert.deepEqual(results.map((r) => r.file), ['f0.js', 'f1.js', 'f2.js', 'f3.js'])
+  for (const [i, r] of results.entries()) assert.equal(r.attempts[0].url, `https://cdn.example.com/${i}.mp3`)
+  // 4 单 250ms、两路并发 ≈ 500ms；串行至少 1000ms
+  assert.ok(elapsed < 950, `并发没用上：${elapsed}ms`)
+})
+
+await check('池超时判死、补员后下一个脚本照常跑', async () => {
+  const pool = createPool(1, { ...poolOptions, probeTimeout: 900 })
+  const stuck = await pool.run({ file: 'hang.js', text: `
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    send(EVENT_NAMES.inited, { sources: { wy: { type: 'music', qualitys: ['320k'] } } })
+    on(EVENT_NAMES.request, () => new Promise(() => {}))
+  ` })
+  assert.equal(stuck.loaded, false)
+  assert.match(stuck.error, /超时/)
+  const alive = await pool.run({ file: 'after.js', text: `
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    send(EVENT_NAMES.inited, { sources: { wy: { type: 'music', qualitys: ['320k'] } } })
+    on(EVENT_NAMES.request, () => 'https://cdn.example.com/after.mp3')
+  ` })
+  pool.close()
+  assert.equal(alive.loaded, true, alive.error)
+  assert.equal(alive.attempts[0].ok, true)
+})
+
+/* ── 端到端：探测缓存与失效重探（只在 127.0.0.1 上跑） ─────────────────── */
+
+const audioHead = Buffer.alloc(2048)
+audioHead.write('ID3', 0, 'latin1')
+audioHead.writeUInt8(0xff, 10)
+audioHead.writeUInt8(0xfb, 11)
+audioHead.writeUInt8(0x90, 12)
+audioHead.writeUInt8(0x00, 13)
+
+let audioAlive = true
+let apiPort = 0
+const apiServer = http.createServer((req, res) => {
+  if (req.url.startsWith('/api/song')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ url: `http://127.0.0.1:${apiPort}/audio.mp3` }))
+    return
+  }
+  if (req.url === '/slow') {
+    setTimeout(() => { res.writeHead(200); res.end('ok') }, 100)
+    return
+  }
+  if (!audioAlive) { res.writeHead(404); res.end('gone'); return }
+  res.writeHead(206, {
+    'Content-Type': 'audio/mpeg',
+    'Content-Length': String(audioHead.length),
+    'Content-Range': `bytes 0-${audioHead.length - 1}/5000000`,
+  })
+  res.end(audioHead)
+})
+await new Promise((resolve) => apiServer.listen(0, '127.0.0.1', resolve))
+apiPort = apiServer.address().port
+
+await check('限流器运行中调高上限不会把名额算重', async () => {
+  setRequestConcurrency(2)
+  const started = Date.now()
+  const tasks = Array.from({ length: 16 }, () => httpRequest(`http://127.0.0.1:${apiPort}/slow`, { timeout: 5000 }))
+  await sleep(20)
+  setRequestConcurrency(8)
+  const all = await Promise.all(tasks)
+  const elapsed = Date.now() - started
+  assert.equal(all.length, 16)
+  for (const r of all) assert.equal(r.status, 200)
+  // 16 个 100ms 请求、上限 8：两批 ≈ 200ms。名额被算重时，调高上去的空位会全部泄漏，
+  // 并发退回 2，耗时会翻到 800ms 上下。
+  assert.ok(elapsed < 500, `限流器没放开：${elapsed}ms`)
+})
+
+const workDir = await mkdtemp(path.join(tmpdir(), 'lx-smoke-build-'))
+const cacheDir = path.join(workDir, '.lx-cache')
+await mkdir(path.join(cacheDir, 'V1', '优质'), { recursive: true })
+await writeFile(path.join(cacheDir, 'V1', '优质', 'fake.js'), fakeScript(`http://127.0.0.1:${apiPort}`), 'utf8')
+
+const buildOptions = {
+  noFetch: true,
+  outDir: workDir,
+  cacheDir,
+  tracks: { wy: [{ songmid: '259138', name: '青花瓷', singer: '刘芳' }] },
+  minSeconds: 1,
+  concurrency: 1,
+  log: () => {},
+}
+
+await check('端到端生成音源，第二次走探测缓存', async () => {
+  const first = await build(buildOptions)
+  assert.equal(first.ok, true, first.message)
+  assert.equal(first.alive, 1)
+  const outText = await readFile(first.outFile, 'utf8')
+  assert.match(outText, /wy: \[\["b127_0_0_1_wy_0"\]\],/)
+  new vm.Script(outText)
+
+  const logs = []
+  const second = await build({ ...buildOptions, log: (m) => logs.push(m) })
+  assert.equal(second.ok, true, second.message)
+  assert.ok(logs.some((m) => m.includes('探测缓存命中 1/1')), logs.join('\n'))
+  assert.ok(logs.some((m) => m.includes('全部命中缓存')), logs.join('\n'))
+})
+
+await check('缓存命中但直链全灭时当轮重探', async () => {
+  audioAlive = false
+  const logs = []
+  const result = await build({ ...buildOptions, log: (m) => logs.push(m) })
+  assert.equal(result.ok, false)
+  assert.ok(logs.some((m) => m.includes('重新探测')), logs.join('\n'))
+})
+
+apiServer.close()
+await rm(workDir, { recursive: true, force: true })
+await sleep(50)
 
 console.log(`\n${passed} 项自检通过`)

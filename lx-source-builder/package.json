@@ -36,8 +36,9 @@
     "@deepseek-ai/dsh-tools": ">=0.2.0-rc.1 <0.3.0"
   },
   "scripts": {
-    "check": "node --check lib/index.js && node --check lib/pipeline.js && node --check lib/collect.js && node --check lib/probe.js && node --check lib/health.js && node --check lib/render.js && node --check lib/net.js && node --check lib/zip.js",
+    "check": "node scripts/check.mjs",
     "smoke": "node scripts/smoke.mjs",
+    "bench": "node scripts/bench.mjs",
     "test": "npm run check && npm run smoke"
   },
   "keywords": [

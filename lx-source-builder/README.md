@@ -7,13 +7,15 @@
 
 1. **采集**：`guoyue2010/lxmusic-` 取最新 Release 的 zip（内部按「优质 / 一般」分级）；
    `liuyunss/LX-source` 没有 Release，取默认分支根目录的 js。
-2. **探针**：每个脚本在 `node:vm` 沙箱里跑一遍。这些脚本基本都混淆过，静态抠不出后端地址，
+2. **探针**：每个脚本在 `node:vm` 沙箱里跑一遍 —— 并发跑在常驻子进程池里，一个进程一次启动
+   干很多单，脚本崩了只丢它自己那一条结果。这些脚本基本都混淆过，静态抠不出后端地址，
    但它们的接口很窄 —— 只认 `globalThis.lx` 的 `on / send / request / env / version`。
    把 `lx` 换成自己的一套，能力清单和它真正请求的 URL 就全录下来了。
 3. **测活**：只取每条直链的前 2 KB。认容器魔数（MP3 / FLAC / M4A / OGG / WAV）、排掉加密容器、
    算时长（MP3 按比特率折算、FLAC 读 STREAMINFO 的总采样数、M4A 读 mvhd），低于 120 秒判为片段。
 4. **合成**：模版里的引擎骨架一个字不动，只替换 `SERVERS` / `KEYS` / `BACKENDS` / `DEFAULT_TIERS`
-   四张表，输出 `我的音源YYYY.MM.DD.js` 和 `报告-YYYY.MM.DD.md`。
+   四张表，输出 `我的音源YYYY.MM.DD.js` 和 `报告-YYYY.MM.DD.md`。同一个接口只留一条后端，
+   梯队按实测通过率排 —— 首播不会被半吊子后端拖一个超时。
 
 ## 目录
 
@@ -25,15 +27,13 @@ lx-source-builder/
 ├── LICENSE
 ├── assets/template.js        内置模版（引擎骨架，四张表留空、运行时填充）
 ├── lib/
-│   ├── index.js              Host 入口，注册工具 lx_source_build
-│   ├── pipeline.js           串起采集 → 探针 → 测活 → 合成
-│   ├── collect.js            GitHub Release / 分支采集与缓存复用
-│   ├── zip.js                最小 zip 读取（含 GBK 文件名兜底）
-│   ├── probe.js              vm 沙箱探针
-│   ├── health.js             直链测活与时长判定
-│   ├── render.js             四张表渲染 + 报告
-│   └── net.js                网络层（系统 CA 并入、超时、限长读取）
+│   ├── index.js              Host 入口，注册工具 lx_source_build（只起子进程、转日志）
+│   ├── build.js              流水线：测活 + 探测缓存 + 四张表渲染 + 子进程入口
+│   ├── probe.js              沙箱 + 常驻探针池 + 子进程入口（--worker）
+│   └── io.js                 网络层（系统 CA、限流、限长读）+ 采集 + zip
 ├── scripts/smoke.mjs         离线自检（不联网）
+├── scripts/bench.mjs         离线基准（探针并发 / 缓存加速）
+├── scripts/check.mjs         逐文件语法检查
 ├── skills/build-lx-source/SKILL.md   让 `/` 菜单出现「生成音源」
 ├── docs/DETAIL.md            插件详情
 └── README.md
@@ -78,18 +78,27 @@ dsh plugin --profile <profile> add ./lx-source-builder
 | `only` / `limit` | 只跑文件名匹配的 / 前 N 个脚本，调试用 |
 | `minSeconds` | 判「整曲」的最短时长，默认 120 |
 | `tracks` | 覆盖测试曲目，形如 `{"wy":[{"songmid":"347230",...}]}` |
-| `noFetch` | 跳过网络，复用 `_cache` |
+| `noFetch` | 跳过网络，复用 `.lx-cache` |
+| `cacheDir` | 缓存目录，默认 `<outDir>/.lx-cache`；多个项目共用一份采集结果时指到同一个地方 |
+| `fresh` | 忽略探测缓存，把每个脚本都重新探一遍 |
+| `concurrency` | 同时探几个脚本，默认按本机核数取 2–8 |
 
-产物都在 `outDir`：`我的音源YYYY.MM.DD.js`、`报告-YYYY.MM.DD.md`、`_cache/`。同一天再跑覆盖同名文件。
+产物都在 `outDir`：`我的音源YYYY.MM.DD.js`、`报告-YYYY.MM.DD.md`、`.lx-cache/`。同一天再跑覆盖同名文件。缓存目录以点开头，配置扫描类工具（如插件市场的 profile 导出备份）按惯例跳过隐藏目录，缓存再大也不会被算成用户配置。
+
+探测结果会按「脚本内容 + 测试曲目」记进 `.lx-cache/probe-cache.json`（默认 12 小时）。**直链有效性从不
+缓存**：每次都会现场取前 2 KB 验一遍，命中缓存的那批如果直链全灭，当轮就重探。所以同一个 Release
+第二次跑基本只有测活的开销，换 `tracks` 或加 `fresh` 才会真的重探。
 
 ## 自检
 
 ```
 npm run check   # 逐文件语法检查
-npm run smoke   # 离线自检：渲染、请求折叠、时长解析、zip、沙箱
+npm run smoke   # 离线自检：渲染、请求折叠、时长解析、zip、沙箱、探针池、限流、探测缓存
+npm run bench   # 离线基准：探针并发倍速、缓存命中后的整条流水线耗时
 ```
 
-`smoke` 不联网、不写工作区；跑完能自然退出，同时说明探针没有遗留定时器。
+`smoke` 只用 127.0.0.1 的本地假后端、只写临时目录；跑完能自然退出，同时说明探针没有遗留定时器。
+`bench` 直接把实测倍速打印出来，不需要另存一份基线。
 
 ## 默认测试曲目
 
@@ -115,8 +124,12 @@ npm run smoke   # 离线自检：渲染、请求折叠、时长解析、zip、�
   并断开了 `lx` 的原型链，能挡住误伤；但刻意越狱的代码不是这套机制能拦的。真跑不可信脚本
   需要 worker 加权限模型，不在本插件范围内。
 - **抽不出后端的脚本不会进合并文件**。有私有解密逻辑的音源（比如星海对酷我的中转短链）
-  折叠成 `BACKENDS` 表会丢功能，这类脚本原样留在 `_cache` 里，需要在 LX 里另挂一份。
+  折叠成 `BACKENDS` 表会丢功能，这类脚本原样留在 `.lx-cache` 里，需要在 LX 里另挂一份。
 - **卡密**：脚本里能抽到的 key 参数值会写进 `KEYS`（来源在产物注释里标出），抽不到的不写；
   需要卡密但没有值的后端会被模版自动跳过。
 - **`qs` 等非标准平台**：有的脚本声明了 LX 五平台之外的平台，渲染时只认 `wy / tx / kw / kg / mg`。
 - **接口是别人的**：这些后端今天活明天死是常态，报告里的死亡原因按天看才有意义。
+- **并发与限流**：全局同时只放 16 个外发请求（`requestConcurrency`），脚本池默认按核数取 2–8。
+  出口被风控时可以调小 `concurrency`；反过来，网络很好时调大它只会更快到 16 这个上限。
+- **探测缓存不承诺「后端还活着」**：它只记住「这个脚本会去问哪个接口」，直链每次现场验。
+  所以缓存命中率高不代表后端可用率高，报告才是判据。
