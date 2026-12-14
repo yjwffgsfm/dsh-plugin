@@ -5,8 +5,8 @@
 import { readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { planEdits, executePlan, restoreJournal } from './patch.js'
-import { clip } from './report.js'
+import { planEdits, planTestSync, executePlan, restoreJournal } from './patch.js'
+import { clip, stamp } from './report.js'
 
 const ROW = {
   type: 'object',
@@ -47,13 +47,14 @@ export function defineApplyTool(deps) {
       + '受保护路径（docs/、cmd/、internal/、tests/、app/server/config/ 等）一律拒写，'
       + '哨兵串与被测试断言的串必须显式 allowHazard，破坏括号平衡必须显式 allowStructuralChange。'
       + '写盘前自动备份并把 sha256 记进 journal；action="restore" 配 journal 路径可完整回滚。'
+      + 'action="sync-tests" 按 journal 记录把同样的替换同步进 tests/，范围只到 journal 里出现过的串。'
       + '它不替你决定译法：先用 headplane_zh_cn 的 scan/terms 拿到原文与术语，再逐条提交。',
     parameters: {
       action: {
         type: 'string',
         required: true,
-        enum: ['apply', 'restore'],
-        description: 'apply=执行替换（默认 dry-run）；restore=按 journal 回滚。',
+        enum: ['apply', 'restore', 'sync-tests'],
+        description: 'apply=执行替换（默认 dry-run）；restore=按 journal 回滚；sync-tests=把 journal 里的替换同步到 tests/。',
       },
       root: {
         type: 'string',
@@ -74,7 +75,7 @@ export function defineApplyTool(deps) {
       },
       journal: {
         type: 'string',
-        description: 'restore 用的 journal 文件路径（apply 的结果里会给）。',
+        description: 'restore 与 sync-tests 用的 journal 文件路径（apply 的结果里会给）。',
       },
       force: {
         type: 'boolean',
@@ -181,6 +182,62 @@ export function defineApplyTool(deps) {
         }
       }
 
+      if (action === 'sync-tests') {
+        if (typeof args.journal !== 'string' || args.journal.trim() === '') {
+          return {
+            status: 'invalid',
+            action,
+            root,
+            dryRun,
+            summary: 'sync-tests 需要 journal 路径：先 apply 一次，再把结果里的 journalPath 传回来。',
+            planned: 0,
+            refused: 0,
+            written: 0,
+            alreadyApplied: 0,
+            rows: [],
+            diffs: '',
+            journalPath: '',
+            backupDir: '',
+          }
+        }
+        const raw = JSON.parse(await readFile(args.journal, 'utf8'))
+        const pairs = (raw.files ?? []).flatMap(file => (file.entries ?? []).map(entry => ({
+          find: entry.find,
+          replace: entry.replace,
+        })))
+        const plan = await planTestSync(root, pairs)
+        const executed = await executePlan(plan, {
+          root,
+          write: !dryRun,
+          backup: args.backup !== false,
+          reportDir,
+          stamp: stamp(),
+        })
+        const rows = plan.actions.map(item => ({
+          file: item.file,
+          status: item.status,
+          reason: item.note ?? '',
+          detail: item.summary ?? '',
+        }))
+        return {
+          status: 'ok',
+          action,
+          root,
+          dryRun,
+          summary: dryRun
+            ? `dry-run：tests/ 下 ${rows.length} 处引用待同步，未改动任何文件。`
+            : `已同步 tests/ 下 ${rows.length} 处引用（${executed.written.length} 个文件）。`,
+          planned: rows.length,
+          refused: 0,
+          written: executed.written.length,
+          alreadyApplied: 0,
+          rows,
+          diffs: clip(executed.diffs.map(item => item.diff).join('\n'), 6000).text,
+          journalPath: executed.journalPath ?? '',
+          backupDir: executed.backupDir ?? '',
+        }
+      }
+
       const entries = Array.isArray(args.entries) ? args.entries : []
       if (entries.length === 0) {
         return {
@@ -202,13 +259,12 @@ export function defineApplyTool(deps) {
 
       const ruleSet = await deps.getRuleSet()
       const plan = await planEdits(root, entries, ruleSet, { write: !dryRun })
-      const stampValue = `${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}-${String(new Date().getHours()).padStart(2, '0')}${String(new Date().getMinutes()).padStart(2, '0')}${String(new Date().getSeconds()).padStart(2, '0')}`
       const executed = await executePlan(plan, {
         root,
         write: !dryRun,
         backup: args.backup !== false,
         reportDir,
-        stamp: stampValue,
+        stamp: stamp(),
       })
 
       const rows = plan.actions.map(item => ({

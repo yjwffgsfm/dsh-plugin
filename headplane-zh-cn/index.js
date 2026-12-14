@@ -75,7 +75,7 @@ export function apply(ctx, config) {
   const deps = {
     getConfig: () => currentConfig,
     getRuleSet,
-    resolveReportDir: (exec) => resolveReportDir(currentConfig, exec),
+    resolveReportDir: () => resolveReportDir(currentConfig),
   }
 
   ctx.tools.register(defineReadTool(deps))

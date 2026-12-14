@@ -1,7 +1,7 @@
 {
   "$comment": "术语表与文风规范。来源：Headplane 汉化执行手册 §4、§5、§9。工具与技能共用这一份。",
   "version": 1,
-  "baseline": "0.8.2",
+  "baseline": "0.8.3",
   "upstream": {
     "headplane": "https://github.com/tale/headplane",
     "headscale": "https://github.com/juanfont/headscale",

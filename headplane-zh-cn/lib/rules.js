@@ -3,7 +3,6 @@
  * 「这个词该译成什么」三类判定。扫描、校验、写入、技能共用同一份数据。
  */
 import { readFile } from 'node:fs/promises'
-import * as path from 'node:path'
 import { readJsonResource } from './resources.js'
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
@@ -24,10 +23,27 @@ let cachedRules = null
 let cachedGlossary = null
 
 /**
+ * 判断字符串是不是一串样式工具名（Tailwind 一类），而不是给人看的句子。
+ * 依据 token 形态：断点前缀、连字符工具名、任意值方括号、斜杠修饰的占比。
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function looksLikeUtilityList(text) {
+  const tokens = text.split(/\s+/).filter(Boolean)
+  if (tokens.length < 2) return false
+  let utility = 0
+  for (const token of tokens) {
+    if (!/^[-a-z0-9:.[\]&>!#/]+$/.test(token)) continue
+    if (/[:/[\]-]/.test(token) || /[&>]/.test(token) || /^\d/.test(token)) utility += 1
+  }
+  return utility / tokens.length >= 0.6
+}
+
+/**
  * 读取并缓存基础规则。
  * @returns {Promise<object>}
  */
-export async function baseRules() {
+async function baseRules() {
   if (cachedRules === null) cachedRules = await readJsonResource('data/rules.json')
   return cachedRules
 }
@@ -36,7 +52,7 @@ export async function baseRules() {
  * 读取并缓存术语表。
  * @returns {Promise<object>}
  */
-export async function baseGlossary() {
+async function baseGlossary() {
   if (cachedGlossary === null) cachedGlossary = await readJsonResource('data/glossary.json')
   return cachedGlossary
 }
@@ -96,7 +112,7 @@ export async function loadRuleSet(options = {}) {
  * @param {string} value
  * @returns {boolean}
  */
-export function hasChinese(value) {
+function hasChinese(value) {
   return CJK.test(value)
 }
 
@@ -109,6 +125,9 @@ export function looksLikeProse(value) {
   const text = value.trim()
   if (text.length < 4) return false
   if (!LATIN.test(text)) return false
+  // 样式工具名、CSS 声明不是给人看的句子，先排除再按词数判断。
+  if (looksLikeUtilityList(text)) return false
+  if (/^[a-z-]+\s*:\s*\S.*$/.test(text)) return false
   const words = text.split(/[\s]+/).filter(Boolean)
   const hasSentenceWord = words.some(word => STOP_WORDS.has(word.toLowerCase().replace(/[^a-z']/g, '')))
   if (words.length >= 2 && hasSentenceWord) return true
@@ -195,6 +214,13 @@ export function classifyValue(raw, ruleSet, options = {}) {
   }
 
   // 普通字符串：靠形态判断
+  if (/var\(--|\b\d+px\b|::[a-z-]+|^&\./.test(text)) {
+    return { category: 'identifier', reason: '样式值', confidence: 'high' }
+  }
+  // HTTP 头名、CSS 属性式的大小写连写（Content-Type、Set-Cookie）不是文案。
+  if (/^(?:[A-Z][A-Za-z]*-)+[A-Z][A-Za-z]*$/.test(text)) {
+    return { category: 'identifier', reason: '协议字段名', confidence: 'high' }
+  }
   if (/^[a-z][a-zA-Z0-9_]*$/.test(text)) {
     return { category: 'identifier', reason: 'camelCase 标识符', confidence: 'high' }
   }
@@ -361,7 +387,7 @@ export function termHints(raw, glossary, contextText = '') {
  * @param {string} value
  * @returns {string}
  */
-export function escapeRegExp(value) {
+function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
@@ -377,21 +403,4 @@ export function forbiddenHits(chineseText, glossary) {
     if (item.bad && chineseText.includes(item.bad)) hits.push(item)
   }
   return hits
-}
-
-/**
- * 清空缓存（自测用）。
- */
-export function resetRuleCache() {
-  cachedRules = null
-  cachedGlossary = null
-}
-
-/**
- * 把相对路径拆成模块列表时使用的稳定键。
- * @param {string} file
- * @returns {string}
- */
-export function normalizeFileKey(file) {
-  return path.posix.normalize(file.replace(/\\/g, '/'))
 }

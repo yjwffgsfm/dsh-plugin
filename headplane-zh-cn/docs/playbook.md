@@ -23,6 +23,8 @@
    每条给出文件:行、种类、原文、术语提示；危险串单独标出。
 3. 查词：`headplane_zh_cn(action="terms", term="Auth key", context="app/routes/settings")`。
    表外新词：先查 Tailscale / Headscale 文档的英文定义，按文风定译法，记进术语表再加进代码。
+   `headplane_zh_cn(action="suggest", root="<仓库>")` 会按术语表把**加引号的字面量**直接生成条目，
+   省掉重复的 `find`/`replace`；JSX 裸文本与需要保留缩进的跨行条目仍手写。
 4. 逐模块翻译，一次一个模块：
    ```
    headplane_zh_cn_apply(root="<仓库>", entries=[
@@ -34,9 +36,12 @@
    不带 `write` 时只返回 diff。**看过 diff 再传 `write: true`**。
 5. `headplane_zh_cn(action="verify", root="<仓库>")`
    复查残留英文、中文标点与文风、术语禁用译法、危险串是否被误翻、测试断言与截图选择器。
-6. 跑项目自身验证：`pnpm typecheck`、`pnpm test:unit`、`pnpm test:integration`、`pnpm build`。
+   测试同步项的判定是：**源码已翻译、测试仍按英文原文断言**才报错；两边都改了即通过。
+6. 测试与截图选择器跟着改：`headplane_zh_cn_apply(action="sync-tests", journal="<journalPath>")`，
+   它只替换 journal 里记录过的 `find`，范围限定 `tests/`，默认 dry-run。
+7. 跑项目自身验证：`pnpm typecheck`、`pnpm test:unit`、`pnpm test:integration`、`pnpm build`。
    插件不代替这一步；测试红了就说明碰到哨兵或断言。
-7. 人工点检：`headplane_zh_cn(action="handbook", section="08")` 有完整清单。
+8. 人工点检：`headplane_zh_cn(action="handbook", section="08")` 有完整清单。
 
 ## 分模块顺序
 
@@ -63,6 +68,10 @@
 
 `sentinel` 绝不可翻；`asserted` 可翻但必须同步测试。
 完整表在 `data/rules.json`，`scan` 会随条目一起给出。最常见的几个：
+
+`apply` 会区分上下文：`value:` 字面量、`===`、`.includes(` 这类比较用法一律拒绝；
+`label` / `title` / `text` / JSX 文本这类显示用法自动放行，并在结果的 summary 里标注
+「显示层危险串」。拿不准时仍然显式写 `allowHazard` 并在 `note` 说明理由。
 
 - `"Unknown"`：同时是显示值与比较哨兵。要么两处同改，要么渲染层映射为「未知」而内部保留哨兵。
 - `tagged-devices`：内部用户名，比较逻辑依赖它；只翻 `getUserDisplayName` 的返回值（`Tag-owned` → 标签所有）。

@@ -145,6 +145,82 @@ const MESSAGE_CALLS = new Set([
   'headscaleErrorMessage',
 ])
 
+/** 代码片段特征：出现这些词或符号的「标签文本」其实是类型声明或表达式。 */
+const CODE_TOKENS = /\b(?:void|const|let|var|return|export|import|function|interface|type|extends|implements|async|await|new|typeof|undefined)\b/
+const CODE_PUNCTUATION = /[;{}]|=>|===|!==|\?\?|&&|\|\|/
+
+/**
+ * 判断从 `>…<` 之间取出的片段是不是代码，而不是标签文本。
+ * TypeScript 的泛型 `Record<string, string>` 与 JSX 的 `<p>` 在遮罩后的源码里长得一样。
+ * @param {string} value
+ * @returns {boolean}
+ */
+function looksLikeCodeFragment(value) {
+  const text = value.trim()
+  if (text === '') return true
+  if (CODE_TOKENS.test(text)) return true
+  if (CODE_PUNCTUATION.test(text)) return true
+  if (/[(,=?:|&+\-*/]$/.test(text)) return true
+  if (/^[;:,.()[\]<>=?+\-*/&|]/.test(text)) return true
+  return false
+}
+
+/** 日志调用：参数是给日志看的，不是给界面看的。 */
+const LOG_LINE = /\blog(?:\.(?:trace|debug|info|warn|error|fatal)|OidcError|LoginOidcError)\s*\(/
+
+/** 只进日志、不上界面的开发者错误。 `ActionError` 不在此列，它是给界面看的。 */
+const DEVELOPER_ERROR = /new Error\s*\(/
+
+/** 值一定是代码的键：字体族、CSS 变量一类。 */
+const CODE_KEYS = new Set(['fontFamily', 'font', 'family', 'src', 'key', 'id'])
+
+/** 比较 / 匹配调用：字面量是判定依据，翻了逻辑就坏。 */
+const COMPARE_LINE = /\.(?:includes|startsWith|endsWith|match|test|indexOf)\s*\(/
+
+/** 响应与协议头：字面量会写进 HTTP，不是文案。 */
+const RESPONSE_LINE = /(?:headers\.set|new Response|statusText|Content-Type)/
+
+/** 命令行示例：翻了就复制不出能跑的命令。 */
+const COMMAND_TEXT = /^[a-z][a-z0-9-]+\s+[a-z0-9-]+[\s\S]*--/
+
+/** 成员表达式占一行时是代码。 */
+const MEMBER_EXPRESSION = /^[a-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$/
+
+/**
+ * 取偏移所在的一行。
+ * @param {string} text
+ * @param {number} index
+ * @returns {string}
+ */
+function lineAt(text, index) {
+  const start = text.lastIndexOf('\n', index) + 1
+  const end = text.indexOf('\n', index)
+  return text.slice(start, end === -1 ? undefined : end)
+}
+
+/**
+ * 取偏移附近若干行，用于识别跨行书写的调用。
+ * @param {string} text
+ * @param {number} index
+ * @param {number} lines
+ * @returns {string}
+ */
+function lineWindowAt(text, index, lines) {
+  const lineStart = text.lastIndexOf('\n', index)
+  let from = lineStart === -1 ? 0 : lineStart + 1
+  for (let i = 0; i < lines; i += 1) {
+    if (from === 0) return text.slice(0, text.indexOf('\n', index) === -1 ? undefined : text.indexOf('\n', index))
+    const previous = text.lastIndexOf('\n', from - 2)
+    if (previous === -1) {
+      from = 0
+      break
+    }
+    from = previous + 1
+  }
+  const end = text.indexOf('\n', index)
+  return text.slice(from, end === -1 ? undefined : end)
+}
+
 /**
  * 稳定发现项 id。
  * @param {string} file
@@ -274,6 +350,7 @@ export async function listSourceFiles(root, includeDirs, scan) {
   const extensions = scan.extensions ?? ['.ts', '.tsx']
   const skipSuffixes = scan.skipSuffixes ?? []
   const skipDirs = new Set(scan.skipDirNames ?? [])
+  const skipFiles = new Set((scan.skipFiles ?? []).map(file => String(file).replace(/\\/g, '/')))
   const out = []
 
   const walk = async (relativeDir) => {
@@ -293,6 +370,7 @@ export async function listSourceFiles(root, includeDirs, scan) {
       }
       if (!entry.isFile()) continue
       if (skipSuffixes.some(suffix => entry.name.endsWith(suffix))) continue
+      if (skipFiles.has(relative)) continue
       if (!extensions.some(ext => entry.name.endsWith(ext))) continue
       out.push(relative)
     }
@@ -316,8 +394,12 @@ async function scanFileContent(text, relative, ruleSet, options) {
   const analysis = analyze(text)
   const masked = maskedSource(text, analysis.states)
   const module = moduleOf(relative, ruleSet.rules)
+  const keepEnglish = new Set((ruleSet.glossary?.keepEnglish ?? []).map(name => String(name).toLowerCase()))
   const push = (index, value, kind, context) => {
-    const verdict = classifyValue(value, ruleSet, { context })
+    // 术语表登记为「保留英文」的专名与协议名不进待翻：Headplane、MagicDNS、Content-Type 一类。
+    const verdict = keepEnglish.has(value.trim().toLowerCase())
+      ? { category: 'whitelist', reason: '保留英文专名', confidence: 'high' }
+      : classifyValue(value, ruleSet, { context })
     counts[verdict.category] = (counts[verdict.category] ?? 0) + 1
     if (verdict.category !== 'translate' && verdict.category !== 'hazard') {
       if (!(options.includeWhitelisted === true && verdict.category === 'whitelist')) return
@@ -353,6 +435,10 @@ async function scanFileContent(text, relative, ruleSet, options) {
     if (token.kind === 'string') {
       if (!token.closed) continue
       if (token.value.trim() === '') continue
+      if (LOG_LINE.test(lineWindowAt(text, token.start, 2))) continue
+      if (DEVELOPER_ERROR.test(lineAt(text, token.start))) continue
+      if (COMPARE_LINE.test(lineAt(text, token.start))) continue
+      if (RESPONSE_LINE.test(lineAt(text, token.start))) continue
       const attribute = keyBefore(text, analysis.states, token.start, '=')
       if (attribute !== null && isCodeAttribute(attribute)) continue
       if (attribute !== null && TEXT_ATTRIBUTES.has(attribute)) {
@@ -360,6 +446,7 @@ async function scanFileContent(text, relative, ruleSet, options) {
         continue
       }
       const labelKey = keyBefore(text, analysis.states, token.start, ':')
+      if (labelKey !== null && CODE_KEYS.has(labelKey)) continue
       if (labelKey !== null && LABEL_KEYS.has(labelKey)) {
         push(token.start, token.value, 'prop-label', 'prop-label')
         continue
@@ -376,6 +463,9 @@ async function scanFileContent(text, relative, ruleSet, options) {
       continue
     }
     if (token.kind === 'template') {
+      if (LOG_LINE.test(lineWindowAt(text, token.start, 2))) continue
+      if (COMPARE_LINE.test(lineAt(text, token.start))) continue
+      if (COMMAND_TEXT.test(token.value.trim())) continue
       const attribute = keyBefore(text, analysis.states, token.start, '=')
       if (attribute !== null && isCodeAttribute(attribute)) continue
       const isAttr = attribute !== null && TEXT_ATTRIBUTES.has(attribute)
@@ -386,6 +476,7 @@ async function scanFileContent(text, relative, ruleSet, options) {
       const context = isAttr ? 'jsx-attr' : isLabel ? 'prop-label' : isMessage ? 'server-message' : 'template'
       for (const segment of templateSegments(token.value, token.contentStart)) {
         if (segment.text.trim() === '') continue
+        if (looksLikeCodeFragment(segment.text)) continue
         push(segment.offset, segment.text, kind, context)
       }
     }
@@ -396,6 +487,7 @@ async function scanFileContent(text, relative, ruleSet, options) {
   let match
   while ((match = textPattern.exec(masked)) !== null) {
     const value = match[1]
+    if (looksLikeCodeFragment(value)) continue
     // 属性值已被遮罩，这里剩下的才可能是文本
     push(match.index + match[0].indexOf(match[1]), value, 'jsx-text', 'jsx-text')
   }
@@ -411,6 +503,8 @@ async function scanFileContent(text, relative, ruleSet, options) {
       offset += line.length + 1
       if (trimmed.length < 2 || trimmed.length > 120) continue
       if (!/^[A-Za-z][A-Za-z0-9 ,.'’!?():;-]*$/.test(trimmed)) continue
+      if (MEMBER_EXPRESSION.test(trimmed)) continue
+      if (looksLikeCodeFragment(trimmed)) continue
       // JS 关键字单独占一行时是代码，不是文案。
       if (JS_KEYWORDS.has(trimmed)) continue
       const previous = (lines[i - 1] ?? '').trim()

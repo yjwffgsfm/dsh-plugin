@@ -14,8 +14,9 @@ import { scanTree, scanFile } from '../lib/scanner.js'
 import { verifyTree } from '../lib/verify.js'
 import { diffTrees } from '../lib/diff.js'
 import { probeTree } from '../lib/probe.js'
-import { planEdits, executePlan, restoreJournal } from '../lib/patch.js'
+import { planEdits, planTestSync, executePlan, restoreJournal } from '../lib/patch.js'
 import { queryTerm, termIndex, handbookIndex, handbookSection } from '../lib/glossary.js'
+import { suggestGlossaryEdits } from '../lib/suggest.js'
 import { renderScanMarkdown, renderVerifyMarkdown, renderDiffMarkdown, writeReports, stamp } from '../lib/report.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -391,6 +392,136 @@ await test('fixture 结构自检：所有 tsx 括号平衡', async () => {
       }
     }
   }
+})
+
+await test('rules：样式工具名不算文案', () => {
+  for (const value of [
+    'flex items-center gap-2',
+    'group/copy flex max-w-full min-w-0 items-center gap-1.5',
+    'outline: 1px solid',
+  ]) {
+    assert.equal(classifyValue(value, ruleSet, { context: 'string' }).category, 'identifier', value)
+  }
+  assert.equal(
+    classifyValue('Rules are evaluated top to bottom.', ruleSet, { context: 'string' }).category,
+    'translate',
+  )
+})
+
+await test('patch：CRLF 检出里跨行 find 可直接写 \\n', async () => {
+  const target = path.join(WORK, 'crlf-multiline')
+  await cp(FIXTURE, target, { recursive: true })
+  const file = path.join(target, 'app/routes/machines/overview.tsx')
+  const source = await readFile(file, 'utf8')
+  await writeFile(file, source.replace(/\n/g, '\r\n'), 'utf8')
+  const plan = await planEdits(target, [
+    {
+      file: 'app/routes/machines/overview.tsx',
+      find: '      <span className="bg-line h-px flex-1" />\n      or\n      <span className="bg-line h-px flex-1" />',
+      replace: '      <span className="bg-line h-px flex-1" />\n      或\n      <span className="bg-line h-px flex-1" />',
+    },
+  ], ruleSet, {})
+  assert.equal(plan.actions[0].status, 'planned', plan.actions[0].reason)
+  assert.ok(plan.actions[0].effectiveFind.includes('\r\n'), '记录的 find 应为文件实际换行')
+})
+
+await test('patch：显示层危险串放行，比较上下文仍拒', async () => {
+  const root = path.join(WORK, 'hazard-context')
+  await mkdir(path.join(root, 'app'), { recursive: true })
+  const file = path.join(root, 'app', 'options.tsx')
+  await writeFile(file, [
+    'export const options = [',
+    '  { value: "accept", label: "Accept the session" },',
+    ']',
+    'export function isAccepted(action) {',
+    '  return action === "accept"',
+    '}',
+    '',
+  ].join('\n'), 'utf8')
+
+  const display = await planEdits(root, [
+    {
+      file: 'app/options.tsx',
+      find: '{ value: "accept", label: "Accept the session" }',
+      replace: '{ value: "accept", label: "接受会话" }',
+    },
+  ], ruleSet, {})
+  assert.equal(display.actions[0].status, 'planned', display.actions[0].reason)
+  assert.ok(display.actions[0].summary.includes('显示层危险串'))
+
+  const logic = await planEdits(root, [
+    {
+      file: 'app/options.tsx',
+      find: 'return action === "accept"',
+      replace: 'return action === "接受"',
+    },
+  ], ruleSet, {})
+  assert.equal(logic.actions[0].status, 'refused')
+  assert.match(logic.actions[0].reason, /哨兵串/)
+})
+
+await test('patch：sync-tests 只改 tests/ 下 journal 里的串', async () => {
+  const root = path.join(WORK, 'sync-tests')
+  await mkdir(path.join(root, 'app'), { recursive: true })
+  await mkdir(path.join(root, 'tests/integration'), { recursive: true })
+  const appFile = path.join(root, 'app/a.tsx')
+  const testFile = path.join(root, 'tests/integration/a.test.ts')
+  await writeFile(appFile, 'export const label = "Last seen"\n', 'utf8')
+  await writeFile(testFile, 'expect(label).toBe("Last seen")\n', 'utf8')
+
+  const plan = await planTestSync(root, [{ find: '"Last seen"', replace: '"最后在线"' }])
+  assert.equal(plan.actions.length, 1)
+  assert.equal(plan.actions[0].file, 'tests/integration/a.test.ts')
+  await executePlan(plan, { root, write: true, backup: false, reportDir: root, stamp: 'sync' })
+  assert.ok((await readFile(testFile, 'utf8')).includes('最后在线'))
+  assert.ok((await readFile(appFile, 'utf8')).includes('Last seen'))
+})
+
+await test('verify：测试仍断言已翻译的英文才报错', async () => {
+  const root = path.join(WORK, 'verify-refs')
+  await mkdir(path.join(root, 'app'), { recursive: true })
+  await mkdir(path.join(root, 'tests/integration/headplane'), { recursive: true })
+  await writeFile(path.join(root, 'app/x.tsx'), "export const gone = '这台设备已不存在。'\n", 'utf8')
+  const testFile = path.join(root, 'tests/integration/headplane/machines.test.ts')
+  await writeFile(testFile, 'expect(err).toBe("This machine no longer exists.")\n', 'utf8')
+
+  const stale = await verifyTree(root, ruleSet, {})
+  assert.equal(stale.checks.find(check => check.id === 'test-references').passed, false)
+
+  await writeFile(testFile, 'expect(err).toBe("这台设备已不存在。")\n', 'utf8')
+  const synced = await verifyTree(root, ruleSet, {})
+  assert.equal(synced.checks.find(check => check.id === 'test-references').passed, true)
+})
+
+await test('suggest：按术语表生成加引号的条目', async () => {
+  const scanned = await scanTree(FIXTURE, ruleSet, { mode: 'full' })
+  const suggested = await suggestGlossaryEdits(FIXTURE, scanned, ruleSet.glossary)
+  const entry = suggested.entries.find(item => item.find === '"Last seen"')
+  assert.ok(entry, '应生成 "Last seen" 条目')
+  assert.equal(entry.replace, '"最后在线"')
+  assert.ok(entry.count >= 1)
+})
+
+await test('scanner：日志、比较调用与协议字段名不进待翻', async () => {
+  const root = path.join(WORK, 'scanner-noise')
+  await mkdir(path.join(root, 'app'), { recursive: true })
+  await writeFile(path.join(root, 'app/noise.ts'), [
+    "log.info(",
+    "  'server',",
+    "  'OS %s %s %s',",
+    '  platform,',
+    ')',
+    "const headers = { 'Content-Type': 'text/html' }",
+    "if (raw.includes('acl policy not found')) return null",
+    'export const label = "Last seen"',
+    '',
+  ].join('\n'), 'utf8')
+  const scanned = await scanFile(root, 'app/noise.ts', ruleSet, {})
+  const values = scanned.findings.map(item => item.value)
+  assert.ok(!values.some(value => value.includes('OS %s')), '日志参数不翻')
+  assert.ok(!values.includes('acl policy not found'), '比较字面量不翻')
+  assert.ok(!values.includes('Content-Type'), '协议字段名不翻')
+  assert.ok(values.includes('Last seen'), '界面标签照常进待翻')
 })
 
 await rm(WORK, { recursive: true, force: true })

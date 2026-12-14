@@ -8,8 +8,8 @@ DSH 插件：**Headplane 简体中文汉化助手**。
 
 | 工具 | 作用 |
 | --- | --- |
-| `headplane_zh_cn`（只读） | `probe` 确认检出/版本/是否已引入 i18n 框架；`scan` 扫描并按模块分组列出待翻文案与危险串；`verify` 检查残留英文、中文标点文风、术语禁用译法、危险串、测试断言与截图选择器；`diff` 比较两个版本的 `app/`；`terms` 查术语；`handbook` 读手册章节 |
-| `headplane_zh_cn_apply`（写入） | 按条目做**字面**替换，默认 dry-run 只出 diff；受保护路径拒写；哨兵串与被断言的串需显式放行；写前备份 + journal，可 `restore` 按 sha256 回滚 |
+| `headplane_zh_cn`（只读） | `probe` 确认检出/版本（`git describe` 优先）/是否已引入 i18n 框架；`scan` 扫描并按模块分组列出待翻文案与危险串；`suggest` 按术语表生成可直接提交的条目；`verify` 检查残留英文、中文标点文风、术语禁用译法、危险串、测试断言与截图选择器；`diff` 比较两个版本的 `app/`；`terms` 查术语；`handbook` 读手册章节 |
+| `headplane_zh_cn_apply`（写入） | 按条目做**字面**替换，默认 dry-run 只出 diff；受保护路径拒写；显示层的危险串自动放行、比较上下文需显式放行；写前备份 + journal，可 `restore` 按 sha256 回滚，`sync-tests` 把同一批替换同步进 `tests/` |
 
 ## 安装
 
@@ -37,6 +37,7 @@ ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" test/integration.mjs
 headplane_zh_cn(action="probe", root="D:\\项目\\headplane")
 headplane_zh_cn(action="scan", root="D:\\项目\\headplane", mode="hotspots")
 headplane_zh_cn(action="terms", term="Auth key", context="app/routes/settings")
+headplane_zh_cn(action="suggest", root="D:\\项目\\headplane", mode="hotspots")
 headplane_zh_cn_apply(root="D:\\项目\\headplane", entries=[
   { file: "app/routes/machines/overview.tsx", find: "Last seen", replace: "最后在线" }
 ])
@@ -49,6 +50,14 @@ headplane_zh_cn(action="verify", root="D:\\项目\\headplane")
 ```
 headplane_zh_cn_apply(action="restore", journal="<journalPath>", write=true)
 ```
+
+测试与截图选择器引用同一批文案时，不必逐条手改 `tests/`：
+
+```
+headplane_zh_cn_apply(action="sync-tests", journal="<journalPath>", write=true)
+```
+
+它只替换 journal 里记录过的 `find`，范围限定在 `tests/`，仍然走备份与 journal。
 
 ## 配置
 
@@ -67,7 +76,7 @@ headplane_zh_cn_apply(action="restore", journal="<journalPath>", write=true)
 
 | 键 | 默认 | 说明 |
 | --- | --- | --- |
-| `reportDir` | 空（会话工作目录） | 报告与备份的落盘目录 |
+| `reportDir` | `%USERPROFILE%\.dsh\headplane-zh-cn` | 报告与备份的落盘目录；也可用环境变量 `HEADPLANE_ZH_CN_REPORT_DIR` 覆盖。绝不写进被汉化的仓库 |
 | `maxFindings` | `500` | 工具输出里最多返回多少条明细（报告文件始终全量） |
 | `glossaryPath` | 空 | 追加术语表的 JSON，覆盖/扩展内置 `data/glossary.json` |
 | `userRulesPath` | 空 | 追加规则的 JSON，扩展 `data/rules.json` 的白名单、保护路径、危险串 |
@@ -78,10 +87,12 @@ headplane_zh_cn_apply(action="restore", journal="<journalPath>", write=true)
 - 只写 `root/app/` 下的文件；`docs/`、`cmd/`、`internal/`、`.github/`、`scripts/`、`tests/harness/`、
   `app/server/config/`、`app/server/hp-agent.ts`、`app/server/oidc/provider.ts` 一律拒写。
 - `find` 必须字面命中且次数等于 `count`（默认 1）；0 次给最接近的一行，多次要求显式声明。
-- 命中 `sentinel`（`"Unknown"`、`tagged-devices`、URL 状态值、ACL 枚举、角色 id 等）需 `allowHazard`。
+- 多行 `find` 可直接写 `\n`：命中前按文件实际换行风格（CRLF/LF）归一，写入后保持原风格。
+- 危险串只在**比较上下文**（`value:` 字面量、`===`、`.includes(` 等）拒绝；`label` / `title` / `text` / JSX 文本这类显示层自动放行并在结果里标注。其余情况用 `allowHazard` 显式放行。
 - 替换破坏括号平衡需 `allowStructuralChange`，避免改坏 `{" "}`、`<Link>`、`${...}`。
 - 保留 BOM 与原换行风格；写入前比对 mtime/size，文件被外部改动则拒。
 - 备份与 journal 落在报告目录，`restore` 校验 sha256 后才回填。
+- 扫描跳过日志调用、比较调用、HTTP 头、命令行、成员表达式、样式工具名，以及术语表登记为保留英文的专名；`scan.skipFiles` 用来排除生成文件。
 
 ## 数据
 

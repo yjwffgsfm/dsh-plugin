@@ -6,7 +6,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { analyze, positionOf } from './lexer.js'
 import { listSourceFiles, scanTree } from './scanner.js'
-import { forbiddenHits } from './rules.js'
+import { forbiddenHits, looksLikeUtilityList } from './rules.js'
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
 const HALF_WIDTH_PUNCT_IN_CHINESE = /[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]/
@@ -55,7 +55,7 @@ function chineseLiterals(text) {
  */
 function checkResidualEnglish(scan) {
   const items = scan.findings
-    .filter(finding => finding.category === 'translate')
+    .filter(finding => finding.category === 'translate' && !looksLikeUtilityList(finding.value))
     .slice(0, 2000)
     .map(finding => ({
       where: `${finding.file}:${finding.line}`,
@@ -155,6 +155,8 @@ function checkHazards(root, textByFile, ruleSet) {
     const expected = hazard.expectedFiles ?? []
     // 没有登记文件的危险串只在 apply 时拦截，不参与「是否还在」的判定。
     if (expected.length === 0) continue
+    // 登记为允许消失的串是显示值，翻掉正是目的，不参与「是否还在」的判定。
+    if (hazard.allowGone === true) continue
     const scannedFiles = [...textByFile.entries()]
       .filter(([file]) => expected.some(prefix => file.startsWith(prefix) || file === prefix))
     // 登记文件在这个检出里不存在（上游改过结构）时跳过，不误报。
@@ -186,12 +188,13 @@ function checkHazards(root, textByFile, ruleSet) {
 }
 
 /**
- * 检查测试与截图选择器：登记串是否还出现在测试里。
+ * 检查测试与截图选择器：源码已翻译、测试却仍按英文原文查找，才是问题。
  * @param {string} root
  * @param {object} rules
+ * @param {(needle:string)=>boolean} appHas 源码里是否还出现该英文
  * @returns {Promise<object>}
  */
-async function checkTestReferences(root, rules) {
+async function checkTestReferences(root, rules, appHas) {
   const items = []
   const testFiles = []
   const walk = async (dir) => {
@@ -217,24 +220,24 @@ async function checkTestReferences(root, rules) {
   for (const entry of rules.assertedInTests ?? []) {
     const text = contents.get(entry.file.replace(/\\/g, '/'))
     if (text === undefined) continue
-    if (!text.includes(entry.text)) {
-      items.push({
-        where: entry.file,
-        value: entry.text,
-        note: '测试里已找不到该英文原文：若源码已翻译，测试断言也必须改',
-      })
-    }
+    if (!text.includes(entry.text)) continue
+    if (appHas(entry.text)) continue
+    items.push({
+      where: entry.file,
+      value: entry.text,
+      note: '源码已翻译，测试仍断言英文原文：改成对应的中文',
+    })
   }
   for (const selector of rules.screenshotSelectors ?? []) {
     const harness = contents.get('tests/harness/screenshots.ts')
     if (harness === undefined) continue
-    if (!harness.includes(selector)) {
-      items.push({
-        where: 'tests/harness/screenshots.ts',
-        value: selector,
-        note: '截图脚本用可见文本定位；翻译后必须同步，或改用 data-testid',
-      })
-    }
+    if (!harness.includes(selector)) continue
+    if (appHas(selector)) continue
+    items.push({
+      where: 'tests/harness/screenshots.ts',
+      value: selector,
+      note: '界面文案已中文，截图选择器仍找英文：同步文案，或改用 data-testid',
+    })
   }
   return {
     id: 'test-references',
@@ -291,13 +294,15 @@ export async function verifyTree(root, ruleSet, options = {}) {
     const read = await readText(root, file)
     if (read !== null) textByFile.set(file, read.text)
   }
+  const appTexts = [...textByFile.values()]
+  const appHas = (needle) => appTexts.some(text => text.includes(needle))
 
   const checks = [
     checkResidualEnglish(scan),
     await checkStyle(root, files),
     await checkForbidden(root, files, ruleSet.glossary),
     checkHazards(root, textByFile, ruleSet),
-    await checkTestReferences(root, ruleSet.rules),
+    await checkTestReferences(root, ruleSet.rules, appHas),
     await checkUntranslatedFiles(root, ruleSet),
   ]
 

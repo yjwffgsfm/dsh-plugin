@@ -3,7 +3,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 
 const TRUNCATE_PREVIEW = 400
 
@@ -18,17 +18,16 @@ export function stamp(date = new Date()) {
 }
 
 /**
- * 解析报告目录：配置 → 会话 cwd → 进程 cwd。
+ * 解析报告目录：配置 → 环境变量 → 用户缓存目录。
+ * 绝不落在被汉化的仓库里：报告与备份进仓库会弄脏 git status 与 tsc 的输入。
  * @param {object} config
- * @param {object} [exec]
  * @returns {string}
  */
-export function resolveReportDir(config, exec) {
+export function resolveReportDir(config) {
   if (typeof config.reportDir === 'string' && config.reportDir.trim() !== '') return config.reportDir
-  const session = exec?.agent?.session
-  const cwd = session?.header?.cwd
-  if (typeof cwd === 'string' && cwd.length > 0) return cwd
-  return process.cwd()
+  const fromEnv = process.env.HEADPLANE_ZH_CN_REPORT_DIR
+  if (typeof fromEnv === 'string' && fromEnv.trim() !== '') return fromEnv.trim()
+  return path.join(homedir(), '.dsh', 'headplane-zh-cn')
 }
 
 /**

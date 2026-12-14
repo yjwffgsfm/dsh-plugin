@@ -2,7 +2,7 @@
  * 术语与手册查询：给人和模型用同一份答案。
  */
 import { readResource } from './resources.js'
-import { lookupTerm, termHints, forbiddenHits } from './rules.js'
+import { lookupTerm } from './rules.js'
 
 /**
  * 术语目录（按手册章节分组）。
@@ -51,21 +51,6 @@ export function queryTerm(term, glossary, context = '') {
     note: suggestions.length === 0 && keep.length === 0
       ? '表外新词：先查 Tailscale / Headscale 文档里的英文定义，按文风定译法，再记入术语表。'
       : '',
-  }
-}
-
-/**
- * 对一段英文给出术语提示。
- * @param {string} text
- * @param {object} glossary
- * @param {string} [context]
- * @returns {object}
- */
-export function explainText(text, glossary, context = '') {
-  return {
-    text,
-    hints: termHints(text, glossary, context),
-    forbidden: forbiddenHits(text, glossary),
   }
 }
 

@@ -9,7 +9,7 @@
  *  5. 改后做括号平衡检查，不平衡且无 allowStructuralChange 则拒；
  *  6. 保留 BOM 与换行风格；备份与 journal 落在报告目录。
  */
-import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { createHash } from 'node:crypto'
 import { analyze, bracketBalance, detectEol, applyEol } from './lexer.js'
@@ -93,17 +93,6 @@ export async function planEdits(root, entries, ruleSet, options = {}) {
       continue
     }
 
-    const hazard = findHazard(find, ruleSet)
-    if (hazard !== null && entry.allowHazard !== true) {
-      actions.push({
-        ...base,
-        status: 'refused',
-        reason: `${hazard.kind === 'sentinel' ? '哨兵串' : '被测试断言的串'}（${hazard.id}）：${hazard.reason}`,
-        hazard: { id: hazard.id, kind: hazard.kind, expectedFiles: hazard.expectedFiles ?? [] },
-      })
-      continue
-    }
-
     let current = writes.get(resolved.absolute)
     if (current === undefined) {
       try {
@@ -121,18 +110,25 @@ export async function planEdits(root, entries, ruleSet, options = {}) {
       }
     }
 
-    const occurrences = countOccurrences(current.text, find)
+    // 先按文件实际换行风格归一：CRLF 检出里写 \n 也能命中，不必手写 \r\n。
+    const eol = detectEol(current.text)
+    const effectiveFind = applyEol(find, eol)
+    const effectiveReplace = applyEol(replace, eol)
+
+    const occurrences = countOccurrences(current.text, effectiveFind)
     if (occurrences === 0) {
-      if (countOccurrences(current.text, replace) >= expectedCount) {
+      if (countOccurrences(current.text, effectiveReplace) >= expectedCount) {
         actions.push({ ...base, status: 'already-applied', reason: '目标文本已是替换后的样子' })
         continue
       }
-      const nearest = nearestLine(current.text, find)
+      const nearest = nearestLine(current.text, effectiveFind)
       actions.push({
         ...base,
         status: 'refused',
         reason: 'find 未命中',
-        hint: nearest === null ? null : `最接近的一行：${nearest}`,
+        hint: nearest === null
+          ? '检查引号、空格与转义；跨行 find 可直接写 \n，工具会按文件换行风格归一'
+          : `最接近的一行：${nearest}`,
       })
       continue
     }
@@ -145,7 +141,24 @@ export async function planEdits(root, entries, ruleSet, options = {}) {
       continue
     }
 
-    const nextText = current.text.split(find).join(replace)
+    const hazard = findHazard(effectiveFind, ruleSet)
+    let hazardNote = ''
+    if (hazard !== null && entry.allowHazard !== true) {
+      // 只改显示层（label/title/text/JSX 文本）时放行；碰到 value 字面量或比较上下文才拒。
+      if (hazardUsage(current.text, effectiveFind, effectiveReplace) !== 'display') {
+        actions.push({
+          ...base,
+          status: 'refused',
+          reason: `${hazard.kind === 'sentinel' ? '哨兵串' : '被测试断言的串'}（${hazard.id}）：${hazard.reason}`,
+          hint: '若该处只用于显示（label / title / text / JSX 文本），加 allowHazard 并在 note 写明理由。',
+          hazard: { id: hazard.id, kind: hazard.kind, expectedFiles: hazard.expectedFiles ?? [] },
+        })
+        continue
+      }
+      hazardNote = `显示层危险串（${hazard.id}）`
+    }
+
+    const nextText = current.text.split(effectiveFind).join(effectiveReplace)
     // 结构守卫：只看括号平衡是否被破坏
     const before = bracketBalance(current.text, analyze(current.text).states)
     const after = bracketBalance(nextText, analyze(nextText).states)
@@ -158,14 +171,49 @@ export async function planEdits(root, entries, ruleSet, options = {}) {
       continue
     }
 
-    const eol = detectEol(current.text)
-    const normalized = applyEol(nextText, eol)
-    current.text = normalized
+    current.text = applyEol(nextText, eol)
     writes.set(resolved.absolute, current)
-    actions.push({ ...base, status: 'planned', summary: diffSummary(find, replace) })
+    actions.push({
+      ...base,
+      status: 'planned',
+      summary: `${diffSummary(effectiveFind, effectiveReplace)}${hazardNote === '' ? '' : `；${hazardNote}`}`,
+      effectiveFind,
+      effectiveReplace,
+    })
   }
 
   return { actions, writes }
+}
+
+/** 会被当成界面文案的属性名。 */
+const DISPLAY_ATTR = /\b(?:label|title|text|description|placeholder|aria-label|emptyText|submitLabel|message|reason|summary|note)\s*[:=]/
+
+/** 字面量形式的枚举值 / 选择器值，翻了会改掉行为。 */
+const VALUE_LITERAL = /\bvalue\s*:\s*(["'`])([^"'`]*)\1/g
+
+/**
+ * 判断危险串的每次命中是否都只在显示层。
+ * 命中处必须落在带界面属性名的行内，且 find 里的 `value:` 字面量在 replace 中原样保留。
+ * @param {string} text 文件全文
+ * @param {string} find
+ * @param {string} replace
+ * @returns {'display'|'logic'}
+ */
+function hazardUsage(text, find, replace) {
+  for (const match of String(find).matchAll(VALUE_LITERAL)) {
+    if (!String(replace).includes(match[0])) return 'logic'
+  }
+
+  let index = text.indexOf(find)
+  if (index === -1) return 'logic'
+  while (index !== -1) {
+    const lineStart = text.lastIndexOf('\n', index) + 1
+    const lineEnd = text.indexOf('\n', index)
+    const line = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd)
+    if (!DISPLAY_ATTR.test(line)) return 'logic'
+    index = text.indexOf(find, index + find.length)
+  }
+  return 'display'
 }
 
 /**
@@ -300,7 +348,12 @@ export async function executePlan(plan, options = {}) {
         sha256After: shaAfter,
         entries: plan.actions
           .filter(action => action.status === 'planned' && action.file.replace(/\\/g, '/') === relative)
-          .map(action => ({ find: action.find, replace: action.replace, count: action.count, note: action.note })),
+          .map(action => ({
+            find: action.effectiveFind ?? action.find,
+            replace: action.effectiveReplace ?? action.replace,
+            count: action.count,
+            note: action.note,
+          })),
       })
     } catch (error) {
       skipped.push(`${relative}：写入失败 ${error.message}`)
@@ -320,6 +373,82 @@ export async function executePlan(plan, options = {}) {
   }
 
   return { written, skipped, diffs, journalPath, backupDir, backups }
+}
+
+/**
+ * 把 journal 里记录过的翻译同步进 tests/。
+ * 只处理 tests/ 下的脚本，且只替换 journal 里出现过的 find，范围由上一次写入决定。
+ * @param {string} root
+ * @param {Array<{find:string, replace:string}>} pairs
+ * @returns {Promise<{actions:object[], writes:Map<string,{text:string, original:Buffer}>}>}
+ */
+export async function planTestSync(root, pairs) {
+  const actions = []
+  const writes = new Map()
+  const unique = new Map()
+  for (const pair of pairs ?? []) {
+    if (pair === null || typeof pair !== 'object') continue
+    const find = typeof pair.find === 'string' ? pair.find : ''
+    const replace = typeof pair.replace === 'string' ? pair.replace : ''
+    if (find === '' || find === replace) continue
+    if (!unique.has(find)) unique.set(find, replace)
+  }
+  if (unique.size === 0) return { actions, writes }
+
+  for (const file of await listTestFiles(root)) {
+    let text
+    try {
+      text = await readFile(path.join(root, file), 'utf8')
+    } catch {
+      continue
+    }
+    const eol = detectEol(text)
+    let next = text
+    for (const [find, replace] of unique) {
+      const effectiveFind = applyEol(find, eol)
+      const count = countOccurrences(next, effectiveFind)
+      if (count === 0) continue
+      const effectiveReplace = applyEol(replace, eol)
+      next = next.split(effectiveFind).join(effectiveReplace)
+      actions.push({
+        file,
+        find: effectiveFind,
+        replace: effectiveReplace,
+        count,
+        note: '同步测试断言与截图选择器',
+        status: 'planned',
+        summary: diffSummary(effectiveFind, effectiveReplace),
+      })
+    }
+    if (next !== text) {
+      writes.set(path.join(root, file), { text: next, original: Buffer.from(text, 'utf8') })
+    }
+  }
+  return { actions, writes }
+}
+
+/**
+ * 列出 tests/ 下的脚本文件。
+ * @param {string} root
+ * @returns {Promise<string[]>}
+ */
+async function listTestFiles(root) {
+  const files = []
+  const walk = async (relative) => {
+    let entries
+    try {
+      entries = await readdir(path.join(root, relative), { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      const next = `${relative}/${entry.name}`
+      if (entry.isDirectory()) await walk(next)
+      else if (/\.(?:ts|tsx|mjs)$/.test(entry.name)) files.push(next)
+    }
+  }
+  await walk('tests')
+  return files
 }
 
 /**

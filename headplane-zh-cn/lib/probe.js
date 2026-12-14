@@ -4,6 +4,7 @@
  */
 import { access, readFile } from 'node:fs/promises'
 import * as path from 'node:path'
+import { execFileSync } from 'node:child_process'
 
 /**
  * 检查路径是否存在。
@@ -31,6 +32,28 @@ async function readManifest(root) {
   } catch {
     return null
   }
+}
+
+/**
+ * 按应用自身的顺序取版本：git describe → package.json。
+ * vite.config.ts 就是这么算的，构建产物里显示的也是这个值。
+ * @param {string} root
+ * @param {string|null} manifestVersion
+ * @returns {{version:string|null, source:string}}
+ */
+function resolveVersion(root, manifestVersion) {
+  try {
+    const options = { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    const describe = execFileSync('git', ['describe', '--tags'], options).trim()
+    const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], options).trim()
+    if (describe !== '' && tag !== '') {
+      const version = describe === tag
+        ? tag.replace(/^v/, '')
+        : `${tag.replace(/^v/, '')}-dev+${describe.split('-').pop()}`
+      return { version, source: 'git describe' }
+    }
+  } catch {}
+  return { version: manifestVersion, source: 'package.json' }
 }
 
 /**
@@ -73,16 +96,20 @@ export async function probeTree(root, ruleSet) {
   }
 
   const baseline = ruleSet.rules.baseline ?? {}
+  const resolvedVersion = resolveVersion(root, manifest.version ?? null)
   const warnings = []
   if (frameworks.length > 0) {
     warnings.push(
       `检出里出现 i18n 框架（${frameworks.join('、')}）：改用资源文件方案，不要逐文件改字符串（手册 §9.32）。`,
     )
   }
-  if (manifest.version !== baseline.headplane) {
+  if (resolvedVersion.version !== baseline.headplane) {
     warnings.push(
-      `版本 ${manifest.version ?? '未知'} 与基线 ${baseline.headplane} 不一致：先用 diff 看 app/ 变化，再决定翻译范围。`,
+      `版本 ${resolvedVersion.version ?? '未知'}（${resolvedVersion.source}）与基线 ${baseline.headplane} 不一致：先用 diff 看 app/ 变化，再决定翻译范围。`,
     )
+  }
+  if (resolvedVersion.source === 'package.json' && resolvedVersion.version !== manifest.version) {
+    warnings.push('版本来自 package.json，与 git 记录不一致：确认发布 tag 是否已推。')
   }
   if (!rootTsx) warnings.push('未找到 app/root.tsx：确认目录结构，或该版本已改布局入口。')
   const node = manifest.engines?.node
@@ -94,7 +121,9 @@ export async function probeTree(root, ruleSet) {
   return {
     ok: true,
     root,
-    version: manifest.version ?? null,
+    version: resolvedVersion.version,
+    versionSource: resolvedVersion.source,
+    manifestVersion: manifest.version ?? null,
     engines: manifest.engines ?? {},
     hasRootTsx: rootTsx,
     dirs,
@@ -104,7 +133,7 @@ export async function probeTree(root, ruleSet) {
     baseline: {
       headplane: baseline.headplane ?? null,
       checkedAt: baseline.checkedAt ?? null,
-      sameAsDetected: manifest.version === baseline.headplane,
+      sameAsDetected: resolvedVersion.version === baseline.headplane,
     },
     warnings,
   }

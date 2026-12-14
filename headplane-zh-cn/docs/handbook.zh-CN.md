@@ -1,7 +1,7 @@
 # Headplane 简体中文汉化手册（插件内版本）
 
 > 这是《Headplane 汉化执行手册》的结构化重写版，供 `headplane_zh_cn` 工具按节检索。
-> 基线 Headplane 0.8.2；上游 [tale/headplane](https://github.com/tale/headplane)、
+> 基线 Headplane 0.8.3；上游 [tale/headplane](https://github.com/tale/headplane)、
 > [juanfont/headscale](https://github.com/juanfont/headscale)、
 > [tailscale/tailscale](https://github.com/tailscale/tailscale)。
 
@@ -199,14 +199,15 @@ description="设备如何加入你的 Tailnet、谁可以登录"
 
 ## 07 流程
 
-**Step 0 备份**：git 分支或 `tar -czf app-before.tgz app`。插件自身还有 `.bak` 备份与 journal。
+**Step 0 备份**：git 分支或 `tar -czf app-before.tgz app`。插件写盘前另行整份备份原文件并记 journal，
+`restore` 校验 sha256 后回填；备份在报告目录（默认 `%USERPROFILE%\.dsh\headplane-zh-cn`）。
 
 **Step 1 对齐上游**：
 
 ```powershell
 git remote add upstream https://github.com/tale/headplane.git
 git fetch upstream --tags
-git log --oneline zh-cn..upstream/v0.8.2 -- app
+git log --oneline zh-cn..upstream/v0.8.3 -- app
 ```
 
 冲突原则：**逻辑用上游的，字符串用中文的**，不要整段选 ours。
@@ -309,7 +310,7 @@ Get-ChildItem app, tests -Recurse -File -Include *.ts, *.tsx |
 
 ## 10 维护
 
-- 每个版本一个 tag：`zh-cn-0.8.1`、`zh-cn-0.8.2`。
+- 每个版本一个 tag：`zh-cn-0.8.2`、`zh-cn-0.8.3`。
 - 每个模块一个 commit，信息：`i18n(模块): 说明`。
 - 升级前 `git diff --stat upstream/<tag>..zh-cn -- app`，确认只有字符串改动。
 - 每次新增术语先改术语表，再改代码；不要反过来。
@@ -324,6 +325,7 @@ Get-ChildItem app, tests -Recurse -File -Include *.ts, *.tsx |
 | `probe` | 确认目录/版本/引擎/i18n 框架/截图脚本 | `root` |
 | `scan` | 列出待翻条目与危险串 | `mode=hotspots|full`、`paths`、`includeWhitelisted` |
 | `verify` | 残留英文、文风、术语、危险串、测试同步 | `strings` |
+| `suggest` | 按术语表生成加引号字面量的条目 | `mode`、`paths`、`limit` |
 | `diff` | 两个版本的 app/ 差异 + 改动文件扫描 | `oldRoot`、`newRoot` |
 | `terms` | 查术语 / 看目录 | `term` |
 | `handbook` | 手册目录 / 单节正文 | `section` |
@@ -335,7 +337,11 @@ Get-ChildItem app, tests -Recurse -File -Include *.ts, *.tsx |
 | `entries[].file` | 相对仓库根，必须在 `app/` 下 |
 | `entries[].find` / `replace` | 字面替换，不做正则 |
 | `entries[].count` | 期望命中次数，默认 1 |
-| `entries[].allowHazard` | 确认要改危险串时才给 |
+| `entries[].allowHazard` | 确认要改危险串时才给；显示层（label/title/text/JSX 文本）会自动放行 |
 | `entries[].allowStructuralChange` | 确认括号平衡变化是预期时才给 |
 | `write` | 默认 false，只出 diff |
 | `action=restore` + `journal` | 按 journal 回滚 |
+| `action=sync-tests` + `journal` | 把 journal 里记录过的替换同步进 `tests/`，默认 dry-run |
+
+报告与备份默认落在 `%USERPROFILE%\.dsh\headplane-zh-cn`（配置 `reportDir` 或
+`HEADPLANE_ZH_CN_REPORT_DIR` 可改）。它们不会写进被汉化的仓库，避免弄脏 `git status` 与 `tsc`。

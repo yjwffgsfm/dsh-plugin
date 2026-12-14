@@ -10,7 +10,7 @@ export async function renameMachine(machineId: string, name: string) {
   }
   const machine = await db.machine.findUnique({ where: { id: machineId } })
   if (machine === null) {
-    throw new Error('This machine no longer exists.')
+    throw new ActionError('This machine no longer exists.')
   }
   await db.machine.update({ where: { id: machineId }, data: { name } })
   return ok('Machine renamed')

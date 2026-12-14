@@ -228,17 +228,6 @@ export function maskedSource(source, states) {
   return out.join('')
 }
 
-/**
- * 遮罩「模板插值以外的模板正文」：用于把模板里的静态中文/英文当文案处理。
- * 与 maskedSource 的区别：模板正文保留原字符，插值已被标记成 CODE。
- * @param {string} source
- * @param {Uint8Array} states
- * @returns {string}
- */
-export function codeOnlyMask(source, states) {
-  return maskedSource(source, states)
-}
-
 const OPENING = { '{': '}', '(': ')', '[': ']' }
 const CLOSING = { '}': '{', ')': '(', ']': '[' }
 
@@ -290,17 +279,6 @@ export function bracketBalance(source, states) {
 export function checkStructure(source) {
   const { states } = analyze(source)
   return bracketBalance(source, states)
-}
-
-/**
- * 行号索引：返回某行文本。
- * @param {string} source
- * @param {number} line 1 基
- * @returns {string}
- */
-export function lineText(source, line) {
-  const lines = source.split(/\r\n|\r|\n/)
-  return lines[line - 1] ?? ''
 }
 
 /**
