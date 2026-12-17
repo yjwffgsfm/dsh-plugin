@@ -1,0 +1,108 @@
+{
+  "indexUrl": "https://yjwffgsfm.github.io/dsh-plugin/index.json",
+  "author": "yjwffgsfm",
+  "title": {
+    "zh": "大肥鱼 DSH 插件源",
+    "en": "Dafeiyu DSH Plugins"
+  },
+  "description": {
+    "zh": "大肥鱼自用的五个 DSH 插件：配置同步、模型基准测试、LX Music 音源构建，以及 Tailscale Android 与 Headplane 简体中文汉化。",
+    "en": "Five DSH plugins by yjwffgsfm: configuration sync, model benchmarking, an LX Music source builder, and Simplified Chinese localization tools for Tailscale Android and Headplane."
+  },
+  "metadata": {
+    "categories": {
+      "sync": {
+        "title": {
+          "zh": "配置同步",
+          "en": "Sync"
+        }
+      },
+      "benchmark": {
+        "title": {
+          "zh": "模型评测",
+          "en": "Benchmarking"
+        }
+      },
+      "localization": {
+        "title": {
+          "zh": "汉化工具",
+          "en": "Localization"
+        }
+      },
+      "music": {
+        "title": {
+          "zh": "音乐工具",
+          "en": "Music"
+        }
+      }
+    }
+  },
+  "sources": [
+    {
+      "repo": "https://github.com/yjwffgsfm/dsh-config-sync",
+      "branch": "main",
+      "title": {
+        "zh": "DSH 配置同步",
+        "en": "DSH Config Sync"
+      },
+      "description": {
+        "zh": "抓取 DSH 配置与插件快照，生成并审阅迁移计划，再事务化应用、校验、Git 同步与回滚。",
+        "en": "Captures DSH configuration and plugin snapshots, reviews migration plans, then applies, verifies, syncs through Git, and rolls back transactionally."
+      },
+      "category": "sync"
+    },
+    {
+      "repo": "https://github.com/yjwffgsfm/dsh-model-benchmark",
+      "branch": "main",
+      "title": {
+        "zh": "DSH 模型基准测试",
+        "en": "DSH Model Benchmark"
+      },
+      "description": {
+        "zh": "测量 DSH 已接入模型的首字延迟、生成速度与缓存命中率，在右侧栏直接出结果。",
+        "en": "Measures first-token latency, generation speed, and cache hit rate for models connected to DSH from a right-side panel."
+      },
+      "category": "benchmark"
+    },
+    {
+      "repo": "https://github.com/yjwffgsfm/lx-source-builder",
+      "branch": "main",
+      "title": {
+        "zh": "LX Music 音源构建器",
+        "en": "LX Source Builder"
+      },
+      "description": {
+        "zh": "采集 LX Music 音源仓库的最新发布，在沙箱里测活后端接口并合成一份合并音源。",
+        "en": "Collects published LX Music source scripts, probes their endpoints in a sandbox, and builds a merged playlist source."
+      },
+      "category": "music"
+    },
+    {
+      "repo": "https://github.com/yjwffgsfm/tailscale-android-zh-cn",
+      "branch": "main",
+      "title": {
+        "zh": "Tailscale Android 简体中文汉化",
+        "en": "Tailscale Android Chinese Localization"
+      },
+      "description": {
+        "zh": "体检 tailscale-android 本地中文资源，按 values-zh-rCN 增量补译并校验发布链路。",
+        "en": "Audits and incrementally translates tailscale-android resources into Simplified Chinese and checks the release flow."
+      },
+      "category": "localization",
+      "fallbackIcon": "icons/tailscale-android-zh-cn.svg"
+    },
+    {
+      "repo": "https://github.com/yjwffgsfm/headplane-zh-cn",
+      "branch": "main",
+      "title": {
+        "zh": "Headplane 简体中文汉化",
+        "en": "Headplane Chinese Localization"
+      },
+      "description": {
+        "zh": "扫描 Headplane 待翻文案、查术语与禁用译法、精确改写并校验残留英文。",
+        "en": "Scans pending Headplane translations, applies reviewed Simplified Chinese edits, and checks for leftover English."
+      },
+      "category": "localization"
+    }
+  ]
+}
