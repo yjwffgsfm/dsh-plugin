@@ -1,7 +1,6 @@
 {
   "indexUrl": "https://yjwffgsfm.github.io/dsh-plugin/index.json",
   "registry": "https://registry.npmjs.org",
-  "repositoryUrl": "https://github.com/yjwffgsfm/dsh-plugins",
   "author": "yjwffgsfm",
   "title": {
     "zh": "大肥鱼 DSH 插件源",
@@ -43,7 +42,7 @@
     {
       "type": "npm",
       "package": "@yjwffgsfm/dsh-config-sync",
-      "directory": "plugins/dsh-config-sync",
+      "repository": "https://github.com/yjwffgsfm/dsh-config-sync",
       "icon": "icons/dsh-config-sync.svg",
       "title": {
         "zh": "DSH 配置同步",
@@ -58,7 +57,7 @@
     {
       "type": "npm",
       "package": "@yjwffgsfm/dsh-model-benchmark",
-      "directory": "plugins/dsh-model-benchmark",
+      "repository": "https://github.com/yjwffgsfm/dsh-model-benchmark",
       "icon": "icons/dsh-model-benchmark.svg",
       "title": {
         "zh": "DSH 模型基准测试",
@@ -73,7 +72,7 @@
     {
       "type": "npm",
       "package": "@yjwffgsfm/lx-source-builder",
-      "directory": "plugins/lx-source-builder",
+      "repository": "https://github.com/yjwffgsfm/lx-source-builder",
       "icon": "icons/lx-source-builder.svg",
       "title": {
         "zh": "LX Music 音源构建器",
@@ -88,7 +87,7 @@
     {
       "type": "npm",
       "package": "@yjwffgsfm/tailscale-android-zh-cn",
-      "directory": "plugins/tailscale-android-zh-cn",
+      "repository": "https://github.com/yjwffgsfm/tailscale-android-zh-cn",
       "icon": "icons/tailscale-android-zh-cn.svg",
       "title": {
         "zh": "Tailscale Android 简体中文汉化",
@@ -103,7 +102,7 @@
     {
       "type": "npm",
       "package": "@yjwffgsfm/headplane-zh-cn",
-      "directory": "plugins/headplane-zh-cn",
+      "repository": "https://github.com/yjwffgsfm/headplane-zh-cn",
       "icon": "icons/headplane-zh-cn.svg",
       "title": {
         "zh": "Headplane 简体中文汉化",

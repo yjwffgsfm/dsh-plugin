@@ -12,15 +12,15 @@ https://yjwffgsfm.github.io/dsh-plugin/index.json
 
 | 插件 | 版本 | 分类 |
 | --- | --- | --- |
-| `@dsh-config-sync/dsh-plugin`（DSH 配置同步） | 1.0.0 | 配置同步 |
-| `dsh-model-benchmark`（DSH 模型基准测试） | 0.1.0 | 模型评测 |
-| `lx-source-builder`（LX Music 音源构建器） | 1.0.0 | 音乐工具 |
-| `tailscale-android-zh-cn`（Tailscale Android 简体中文汉化） | 2.0.0 | 汉化工具 |
-| `headplane-zh-cn`（Headplane 简体中文汉化） | 1.0.0 | 汉化工具 |
+| `@yjwffgsfm/dsh-config-sync`（DSH 配置同步） | 1.0.0 | 配置同步 |
+| `@yjwffgsfm/dsh-model-benchmark`（DSH 模型基准测试） | 1.0.0 | 模型评测 |
+| `@yjwffgsfm/lx-source-builder`（LX Music 音源构建器） | 1.0.0 | 音乐工具 |
+| `@yjwffgsfm/tailscale-android-zh-cn`（Tailscale Android 简体中文汉化） | 1.0.0 | 汉化工具 |
+| `@yjwffgsfm/headplane-zh-cn`（Headplane 简体中文汉化） | 1.0.0 | 汉化工具 |
 
 ## 工作方式
 
-本仓库只保存索引、元数据、图标和生成脚本。五个插件都发布在 npm 的 `@yjwffgsfm` 作用域下，索引版本来源是 npm；发现页安装时直接按 `@yjwffgsfm/<插件名>@<版本>` 从 npm 仓库（或其镜像）读取。插件源码、构建脚本和问题跟踪统一放在 [yjwffgsfm/dsh-plugins](https://github.com/yjwffgsfm/dsh-plugins)。图标内嵌为不超过 32 KiB 的 base64 data URL。
+本仓库只保存索引、元数据、图标和生成脚本。五个插件各自独立成库，源码仓库与 npm 包同名，均在 `yjwffgsfm` 账号和 `@yjwffgsfm` 作用域下。索引版本来源是 npm；发现页安装时直接按 `@yjwffgsfm/<插件名>@<版本>` 从 npm 仓库（或其镜像）读取。每个插件仓库推送 `v<版本>` 标签后由 GitHub Actions 自动发布同名 npm 包。图标内嵌为不超过 32 KiB 的 base64 data URL。
 
 ## 更新索引
 

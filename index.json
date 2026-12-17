@@ -49,10 +49,9 @@
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkNvbmZpZyBzeW5jIj4KICA8cmVjdCB4PSIzIiB5PSIzIiB3aWR0aD0iNTgiIGhlaWdodD0iNTgiIHJ4PSIxNCIgZmlsbD0iIzFmNmZlYiIvPgogIDxwYXRoIGQ9Ik0xNyAyOGExNiAxNiAwIDAgMSAyNy03IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTQ0IDE2djdoLTciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNNDcgMzZBMTYgMTYgMCAwIDEgMjAgNDMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNMjAgNDh2LTdoNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjQiIGZpbGw9IiNmZmZmZmYiLz4KPC9zdmc+Cg==",
       "author": "yjwffgsfm",
-      "homepage": "https://github.com/yjwffgsfm/dsh-plugins/tree/main/plugins/dsh-config-sync#readme",
+      "homepage": "https://github.com/yjwffgsfm/dsh-config-sync#readme",
       "repository": {
-        "url": "https://github.com/yjwffgsfm/dsh-plugins",
-        "directory": "plugins/dsh-config-sync"
+        "url": "https://github.com/yjwffgsfm/dsh-config-sync"
       },
       "metadata": {
         "category": "sync",
@@ -60,8 +59,8 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1797479075,
+          "version": "1.0.1",
+          "publishTimestamp": 1797487198,
           "source": {
             "type": "npm"
           },
@@ -83,10 +82,9 @@
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0IiBmaWxsPSJub25lIj4NCiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMjIxMkUiLz4NCiAgPHBhdGggZD0iTTEyIDQ0YTIwIDIwIDAgMSAxIDQwIDAiIHN0cm9rZT0iIzRERDJGRiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCiAgPHBhdGggZD0iTTMyIDQxIDQyLjUgMjciIHN0cm9rZT0iI0ZGNzUwMCIgc3Ryb2tlLXdpZHRoPSI0LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjQzIiByPSI0IiBmaWxsPSIjRkY3NTAwIi8+DQogIDxwYXRoIGQ9Ik0xOSAzNGgzLjVNNDEuNSAzNEg0NSIgc3Ryb2tlPSIjNEREMkZGIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQogIDxwYXRoIGQ9Ik0zMiAyMnYtMyIgc3Ryb2tlPSIjNEREMkZGIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8L3N2Zz4NCg==",
       "author": "yjwffgsfm",
-      "homepage": "https://github.com/yjwffgsfm/dsh-plugins/tree/main/plugins/dsh-model-benchmark#readme",
+      "homepage": "https://github.com/yjwffgsfm/dsh-model-benchmark#readme",
       "repository": {
-        "url": "https://github.com/yjwffgsfm/dsh-plugins",
-        "directory": "plugins/dsh-model-benchmark"
+        "url": "https://github.com/yjwffgsfm/dsh-model-benchmark"
       },
       "metadata": {
         "category": "benchmark",
@@ -101,13 +99,13 @@
       },
       "versions": [
         {
-          "version": "0.1.1",
-          "publishTimestamp": 1797483565,
+          "version": "1.0.1",
+          "publishTimestamp": 1797487150,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": ">=0.2.0-rc.1 <0.3.0"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -124,10 +122,9 @@
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0id2F0ZXIiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjM2Q5YmZmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFjNWZkMCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjd2F0ZXIpIi8+CiAgPCEtLSDpsbzouqsgLS0+CiAgPGVsbGlwc2UgY3g9IjMwIiBjeT0iMzQiIHJ4PSIxNiIgcnk9IjExIiBmaWxsPSIjZmZmZmZmIiBvcGFjaXR5PSIwLjk1Ii8+CiAgPCEtLSDlsL7lt7QgLS0+CiAgPHBhdGggZD0iTTQ2IDM0IEw1NiAyNiBMNTYgNDIgWiIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45NSIvPgogIDwhLS0g55y8552bIC0tPgogIDxjaXJjbGUgY3g9IjIwIiBjeT0iMzEiIHI9IjIuNCIgZmlsbD0iIzFjNWZkMCIvPgogIDwhLS0g6Z+z56ymIC0tPgogIDxwYXRoIGQ9Ik0zNCAyMCB2MTAuNSBhMy42IDMuNiAwIDEgMCAyLjIgMy4zIFYyNCBsNiAtMi4yIHY3LjYgYTMuNiAzLjYgMCAxIDAgMi4yIDMuMyBWMTYgWiIKICAgICAgICBmaWxsPSIjN2ZkMGZmIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtNCAyKSBzY2FsZSgwLjgyKSIvPgo8L3N2Zz4K",
       "author": "yjwffgsfm",
-      "homepage": "https://github.com/yjwffgsfm/dsh-plugins/tree/main/plugins/lx-source-builder#readme",
+      "homepage": "https://github.com/yjwffgsfm/lx-source-builder#readme",
       "repository": {
-        "url": "https://github.com/yjwffgsfm/dsh-plugins",
-        "directory": "plugins/lx-source-builder"
+        "url": "https://github.com/yjwffgsfm/lx-source-builder"
       },
       "metadata": {
         "category": "music",
@@ -142,8 +139,8 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1797479033,
+          "version": "1.0.1",
+          "publishTimestamp": 1797487150,
           "source": {
             "type": "npm"
           },
@@ -163,12 +160,11 @@
         "zh": "体检 tailscale-android 本地中文资源，按 values-zh-rCN 增量补译并校验发布链路。",
         "en": "Audits and incrementally translates tailscale-android resources into Simplified Chinese and checks the release flow."
       },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlRhaWxzY2FsZSBBbmRyb2lkIOeugOS9k+S4reaWh+axieWMliI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4MT0iOCIgeTE9IjYiIHgyPSI1NiIgeTI9IjU4IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzJkZDRiZiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwZjc2NmUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNjcmVlbiIgeDE9IjI0IiB5MT0iMTYiIHgyPSI0MSIgeTI9IjQ2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEzNGU0YSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwZjc2NmUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSI1OCIgaGVpZ2h0PSI1OCIgcng9IjE0IiBmaWxsPSJ1cmwoI2JnKSIvPgogIDxyZWN0IHg9IjE4IiB5PSI4IiB3aWR0aD0iMjgiIGhlaWdodD0iNDgiIHJ4PSI3IiBmaWxsPSIjZmZmZmZmIi8+CiAgPHJlY3QgeD0iMjEiIHk9IjE0IiB3aWR0aD0iMjIiIGhlaWdodD0iMzMiIHJ4PSI0IiBmaWxsPSJ1cmwoI3NjcmVlbikiLz4KICA8cmVjdCB4PSIyNyIgeT0iMTAuNSIgd2lkdGg9IjEwIiBoZWlnaHQ9IjEuOCIgcng9IjAuOSIgZmlsbD0iIzBmNzY2ZSIvPgogIDxjaXJjbGUgY3g9IjMyIiBjeT0iNTAuNSIgcj0iMS44IiBmaWxsPSIjMGY3NjZlIi8+CiAgPHBhdGggZD0iTTI1LjUgMjIuNWgxM00yNS41IDI3LjVoOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTlmNmU0IiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTI5LjUgMzVoOC41bS0zLTMgMyAzLTMgMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHBhdGggZD0iTTM0LjUgNDEuNUgyNm0zIDMtMy0zIDMtMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTlmNmU0IiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlRhaWxzY2FsZSBBbmRyb2lkIGxvY2FsaXphdGlvbiBhc3Npc3RhbnQiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJ0c2Etc2hlbGwiIHgxPSI5IiB5MT0iNCIgeDI9IjI4IiB5Mj0iMzIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmRkNGJmIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBmNzY2ZSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iOC41IiB5PSIzIiB3aWR0aD0iMTkiIGhlaWdodD0iMzAiIHJ4PSI0LjYiIGZpbGw9InVybCgjdHNhLXNoZWxsKSIvPgogIDxyZWN0IHg9IjExIiB5PSI3IiB3aWR0aD0iMTQiIGhlaWdodD0iMTkuNSIgcng9IjIuMiIgZmlsbD0iIzBiNGY0YSIvPgogIDxyZWN0IHg9IjE1LjQiIHk9IjQuOCIgd2lkdGg9IjUuMiIgaGVpZ2h0PSIxLjEiIHJ4PSIwLjU1IiBmaWxsPSIjY2NmYmYxIi8+CiAgPGNpcmNsZSBjeD0iMTgiIGN5PSIyOS40IiByPSIxLjA1IiBmaWxsPSIjY2NmYmYxIi8+CiAgPHBhdGggZD0iTTE0IDExLjJoOE0xNCAxNC4zaDQuOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTlmNmU0IiBzdHJva2Utd2lkdGg9IjEuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTE1LjcgMTguNGg1LjNtLTEuOS0xLjggMS45IDEuOC0xLjkgMS44IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMS40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMjAuNSAyMy4xaC01LjNtMS45LTEuOC0xLjkgMS44IDEuOSAxLjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk5ZjZlNCIgc3Ryb2tlLXdpZHRoPSIxLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K",
       "author": "yjwffgsfm",
-      "homepage": "https://github.com/yjwffgsfm/dsh-plugins/tree/main/plugins/tailscale-android-zh-cn#readme",
+      "homepage": "https://github.com/yjwffgsfm/tailscale-android-zh-cn#readme",
       "repository": {
-        "url": "https://github.com/yjwffgsfm/dsh-plugins",
-        "directory": "plugins/tailscale-android-zh-cn"
+        "url": "https://github.com/yjwffgsfm/tailscale-android-zh-cn"
       },
       "metadata": {
         "category": "localization",
@@ -189,8 +185,8 @@
       },
       "versions": [
         {
-          "version": "2.0.0",
-          "publishTimestamp": 1797479100,
+          "version": "1.0.1",
+          "publishTimestamp": 1797487589,
           "source": {
             "type": "npm"
           }
@@ -209,10 +205,9 @@
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkhlYWRwbGFuZSDmsYnljJbliqnmiYsiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJocGMtYSIgeDE9IjgiIHkxPSI2IiB4Mj0iMjYiIHkyPSIyNCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM2YWE5ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM2Y3NGQ2Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJocGMtYiIgeDE9IjE4IiB5MT0iMTYiIHgyPSIzMCIgeTI9IjMxIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzhmZDBiMCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0ZmEzODEiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFzayBpZD0iaHBjLWN1dCI+CiAgICAgIDxyZWN0IHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgZmlsbD0iI2ZmZiIvPgogICAgICA8cGF0aCBkPSJNMTguNiAxOC40aDkuMnYxMC4yYTIuMiAyLjIgMCAwIDEtMi4yIDIuMkgxOC42eiIgZmlsbD0iIzAwMCIvPgogICAgPC9tYXNrPgogIDwvZGVmcz4KICA8ZyBtYXNrPSJ1cmwoI2hwYy1jdXQpIj4KICAgIDxwYXRoIGQ9Ik04LjQgOC42aDE3LjJhMi40IDIuNCAwIDAgMSAyLjQgMi40djkuMmEyLjQgMi40IDAgMCAxLTIuNCAyLjRIMTQuMmwtNC42IDMuNHYtMy40SDguNEEyLjQgMi40IDAgMCAxIDYgMjAuMlYxMWEyLjQgMi40IDAgMCAxIDIuNC0yLjR6IiBmaWxsPSJ1cmwoI2hwYy1hKSIvPgogICAgPGcgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45Ij4KICAgICAgPHJlY3QgeD0iMTAuMiIgeT0iMTIuMiIgd2lkdGg9IjEyLjYiIGhlaWdodD0iMS45IiByeD0iMC45NSIvPgogICAgICA8cmVjdCB4PSIxMC4yIiB5PSIxNi4yIiB3aWR0aD0iOC42IiBoZWlnaHQ9IjEuOSIgcng9IjAuOTUiLz4KICAgIDwvZz4KICA8L2c+CiAgPHBhdGggZD0iTTE4LjIgMTguNmg5LjRhMi40IDIuNCAwIDAgMSAyLjQgMi40djlhMi40IDIuNCAwIDAgMS0yLjQgMi40aC0yLjZ2My4ybC00LjQtMy4yaC0yLjRhMi40IDIuNCAwIDAgMS0yLjQtMi40di05YTIuNCAyLjQgMCAwIDEgMi40LTIuNHoiIGZpbGw9InVybCgjaHBjLWIpIi8+CiAgPGcgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45MiI+CiAgICA8cmVjdCB4PSIxOS42IiB5PSIyMi4yIiB3aWR0aD0iMi4yIiBoZWlnaHQ9IjIuMiIgcng9IjAuNSIvPgogICAgPHJlY3QgeD0iMjMuMiIgeT0iMjIuMiIgd2lkdGg9IjIuMiIgaGVpZ2h0PSIyLjIiIHJ4PSIwLjUiLz4KICAgIDxyZWN0IHg9IjI2LjgiIHk9IjIyLjIiIHdpZHRoPSIyLjIiIGhlaWdodD0iMi4yIiByeD0iMC41Ii8+CiAgICA8cmVjdCB4PSIxOS42IiB5PSIyNS45IiB3aWR0aD0iMi4yIiBoZWlnaHQ9IjIuMiIgcng9IjAuNSIvPgogICAgPHJlY3QgeD0iMjMuMiIgeT0iMjUuOSIgd2lkdGg9IjIuMiIgaGVpZ2h0PSIyLjIiIHJ4PSIwLjUiLz4KICA8L2c+Cjwvc3ZnPgo=",
       "author": "yjwffgsfm",
-      "homepage": "https://github.com/yjwffgsfm/dsh-plugins/tree/main/plugins/headplane-zh-cn#readme",
+      "homepage": "https://github.com/yjwffgsfm/headplane-zh-cn#readme",
       "repository": {
-        "url": "https://github.com/yjwffgsfm/dsh-plugins",
-        "directory": "plugins/headplane-zh-cn"
+        "url": "https://github.com/yjwffgsfm/headplane-zh-cn"
       },
       "metadata": {
         "category": "localization",
@@ -230,8 +225,8 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1797479197,
+          "version": "1.0.1",
+          "publishTimestamp": 1797487332,
           "source": {
             "type": "npm"
           }

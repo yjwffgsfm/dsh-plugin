@@ -122,7 +122,7 @@ async function npmPlugin(source) {
     throw new Error(`npm package ${pkg.name}@${version} has no valid publish time`)
   }
   const repoUrl = normalizeRepoUrl(source.repository ?? config.repositoryUrl)
-  const directory = typeof source.directory === 'string' ? source.directory : `plugins/${source.package}`
+  const directory = typeof source.directory === 'string' ? source.directory.replace(/^\/+|\/+$/g, '') : ''
   const icon = resolveIcon(scriptDir, '', pkg, source)
   const description = localizedText(source.description ?? pkg.description, `${pkg.name}.description`)
   const keywords = Array.isArray(pkg.keywords)
@@ -135,8 +135,8 @@ async function npmPlugin(source) {
     description,
     ...(icon ? { icon } : {}),
     ...(author ? { author } : {}),
-    homepage: `${repoUrl}/tree/main/${directory}#readme`,
-    repository: { url: repoUrl, directory },
+    homepage: directory ? `${repoUrl}/tree/main/${directory}#readme` : `${repoUrl}#readme`,
+    repository: directory ? { url: repoUrl, directory } : { url: repoUrl },
     metadata: {
       ...(source.category ? { category: source.category } : {}),
       keywords,
