@@ -3,8 +3,8 @@
   "registry": "https://registry.npmjs.org",
   "author": "yjwffgsfm",
   "title": {
-    "zh": "大肥鱼 DSH 插件源",
-    "en": "Dafeiyu DSH Plugins"
+    "zh": "yjwffgsfm DSH 插件源",
+    "en": "yjwffgsfm DSH Plugins"
   },
   "description": {
     "zh": "大肥鱼自用的五个 DSH 插件：配置同步、模型基准测试、LX Music 音源构建，以及 Tailscale Android 与 Headplane 简体中文汉化。",
