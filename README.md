@@ -20,14 +20,14 @@ https://yjwffgsfm.github.io/dsh-plugin/index.json
 
 ## 工作方式
 
-本仓库只保存索引、元数据和生成脚本，不复制插件源码。每个版本都指向插件自己的公开仓库，并钉到该版本的完整 Git 提交号；发现页安装时直接取该提交的仓库根目录。图标内嵌为不超过 32 KiB 的 base64 data URL。
+本仓库只保存索引、元数据、图标和生成脚本。五个插件都发布在 npm 的 `@yjwffgsfm` 作用域下，索引版本来源是 npm；发现页安装时直接按 `@yjwffgsfm/<插件名>@<版本>` 从 npm 仓库（或其镜像）读取。插件源码、构建脚本和问题跟踪统一放在 [yjwffgsfm/dsh-plugins](https://github.com/yjwffgsfm/dsh-plugins)。图标内嵌为不超过 32 KiB 的 base64 data URL。
 
 ## 更新索引
 
-需要 Node.js、Git 和可访问 GitHub 的网络。修改 `scripts/sources.json` 中的说明或源仓库后运行：
+需要 Node.js、Git（旧 Git 来源仍可用）和可访问 npm 官方仓库的网络。修改 `scripts/sources.json` 中的说明或插件配置后运行：
 
 ```sh
 node scripts/build-index.mjs
 ```
 
-脚本会把配置中的每个仓库分支浅克隆到临时目录，读取该提交的 `package.json`、图标和提交时间，重新生成仓库根目录的 `index.json`，最后删除临时目录。提交并推送新的 `index.json` 后，GitHub Pages 会更新。
+脚本对 npm 来源读取官方仓库的 `dist-tags.latest`、版本发布时间、包清单和引擎约束，结合本仓库内的图标重新生成根目录的 `index.json`。配置也兼容原有的 Git 仓库来源。提交并推送新的 `index.json` 后，GitHub Pages 会更新。

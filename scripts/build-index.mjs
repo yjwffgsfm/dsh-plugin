@@ -6,8 +6,10 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
+import tls from 'node:tls'
 import { fileURLToPath } from 'node:url'
 
+tls.setDefaultCACertificates([...tls.rootCertificates, ...tls.getCACertificates('system')])
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const root = dirname(scriptDir)
 const indexPath = join(root, 'index.json')
@@ -20,6 +22,7 @@ const ICON_MIME = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
 }
+const npmCache = new Map()
 
 function runGit(directory, args) {
   return execFileSync('git', ['-C', directory, ...args], { encoding: 'utf8' }).trim()
@@ -87,11 +90,77 @@ function localizedText(value, label) {
   return { zh: value.zh, en: value.en }
 }
 
+async function npmMetadata(name) {
+  if (npmCache.has(name)) return npmCache.get(name)
+  const registry = normalizeRepoUrl(config.registry ?? 'https://registry.npmjs.org')
+  const url = `${registry}/${encodeURIComponent(name)}`
+  let response
+  try {
+    response = await fetch(url, {
+      headers: { accept: 'application/json', 'user-agent': 'dafeiyu-dsh-index-builder' },
+      signal: AbortSignal.timeout(30000),
+    })
+  } catch (error) {
+    throw new Error(`cannot fetch npm metadata for ${name} from ${url}: ${error.message}`)
+  }
+  if (!response.ok) throw new Error(`npm registry returned HTTP ${response.status} for ${name} at ${url}`)
+  const metadata = await response.json()
+  npmCache.set(name, metadata)
+  return metadata
+}
+
+async function npmPlugin(source) {
+  if (typeof source.package !== 'string' || source.package === '') throw new Error('npm source requires a package name')
+  const metadata = await npmMetadata(source.package)
+  const version = typeof source.version === 'string' ? source.version : metadata['dist-tags']?.latest
+  const pkg = version === undefined ? undefined : metadata.versions?.[version]
+  if (!pkg || typeof pkg.version !== 'string' || !pkg.dsh || !pkg.dsh.bundle) {
+    throw new Error(`npm package ${source.package}@${version ?? 'latest'} is missing or is not a DSH bundle`)
+  }
+  const publishTimestamp = Math.floor(Date.parse(metadata.time?.[version]) / 1000)
+  if (!Number.isInteger(publishTimestamp) || publishTimestamp <= 0) {
+    throw new Error(`npm package ${pkg.name}@${version} has no valid publish time`)
+  }
+  const repoUrl = normalizeRepoUrl(source.repository ?? config.repositoryUrl)
+  const directory = typeof source.directory === 'string' ? source.directory : `plugins/${source.package}`
+  const icon = resolveIcon(scriptDir, '', pkg, source)
+  const description = localizedText(source.description ?? pkg.description, `${pkg.name}.description`)
+  const keywords = Array.isArray(pkg.keywords)
+    ? [...new Set(pkg.keywords.filter(keyword => typeof keyword === 'string' && keyword.trim() !== ''))]
+    : []
+  const author = typeof source.author === 'string' ? source.author : config.author
+  const plugin = {
+    name: pkg.name,
+    title: localizedText(source.title ?? pkg.name, `${pkg.name}.title`),
+    description,
+    ...(icon ? { icon } : {}),
+    ...(author ? { author } : {}),
+    homepage: `${repoUrl}/tree/main/${directory}#readme`,
+    repository: { url: repoUrl, directory },
+    metadata: {
+      ...(source.category ? { category: source.category } : {}),
+      keywords,
+    },
+    versions: [{
+      version,
+      publishTimestamp,
+      source: { type: 'npm' },
+      ...(typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh !== '' ? { engines: { dsh: pkg.engines.dsh } } : {}),
+    }],
+  }
+  console.log(`indexed npm ${pkg.name}@${version} published ${new Date(publishTimestamp * 1000).toISOString()}`)
+  return plugin
+}
+
 const tempRoot = mkdtempSync(join(tmpdir(), 'dafeiyu-dsh-index-'))
 const plugins = []
 
 try {
   for (const [index, source] of config.sources.entries()) {
+    if (source.type === 'npm') {
+      plugins.push(await npmPlugin(source))
+      continue
+    }
     const repoUrl = normalizeRepoUrl(source.repo)
     const branch = typeof source.branch === 'string' && source.branch !== '' ? source.branch : 'main'
     const checkout = join(tempRoot, `source-${index}`)

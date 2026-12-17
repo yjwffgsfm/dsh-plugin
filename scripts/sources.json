@@ -1,5 +1,7 @@
 {
   "indexUrl": "https://yjwffgsfm.github.io/dsh-plugin/index.json",
+  "registry": "https://registry.npmjs.org",
+  "repositoryUrl": "https://github.com/yjwffgsfm/dsh-plugins",
   "author": "yjwffgsfm",
   "title": {
     "zh": "大肥鱼 DSH 插件源",
@@ -39,8 +41,10 @@
   },
   "sources": [
     {
-      "repo": "https://github.com/yjwffgsfm/dsh-config-sync",
-      "branch": "main",
+      "type": "npm",
+      "package": "@yjwffgsfm/dsh-config-sync",
+      "directory": "plugins/dsh-config-sync",
+      "icon": "icons/dsh-config-sync.svg",
       "title": {
         "zh": "DSH 配置同步",
         "en": "DSH Config Sync"
@@ -52,8 +56,10 @@
       "category": "sync"
     },
     {
-      "repo": "https://github.com/yjwffgsfm/dsh-model-benchmark",
-      "branch": "main",
+      "type": "npm",
+      "package": "@yjwffgsfm/dsh-model-benchmark",
+      "directory": "plugins/dsh-model-benchmark",
+      "icon": "icons/dsh-model-benchmark.svg",
       "title": {
         "zh": "DSH 模型基准测试",
         "en": "DSH Model Benchmark"
@@ -65,8 +71,10 @@
       "category": "benchmark"
     },
     {
-      "repo": "https://github.com/yjwffgsfm/lx-source-builder",
-      "branch": "main",
+      "type": "npm",
+      "package": "@yjwffgsfm/lx-source-builder",
+      "directory": "plugins/lx-source-builder",
+      "icon": "icons/lx-source-builder.svg",
       "title": {
         "zh": "LX Music 音源构建器",
         "en": "LX Source Builder"
@@ -78,8 +86,10 @@
       "category": "music"
     },
     {
-      "repo": "https://github.com/yjwffgsfm/tailscale-android-zh-cn",
-      "branch": "main",
+      "type": "npm",
+      "package": "@yjwffgsfm/tailscale-android-zh-cn",
+      "directory": "plugins/tailscale-android-zh-cn",
+      "icon": "icons/tailscale-android-zh-cn.svg",
       "title": {
         "zh": "Tailscale Android 简体中文汉化",
         "en": "Tailscale Android Chinese Localization"
@@ -88,12 +98,13 @@
         "zh": "体检 tailscale-android 本地中文资源，按 values-zh-rCN 增量补译并校验发布链路。",
         "en": "Audits and incrementally translates tailscale-android resources into Simplified Chinese and checks the release flow."
       },
-      "category": "localization",
-      "fallbackIcon": "icons/tailscale-android-zh-cn.svg"
+      "category": "localization"
     },
     {
-      "repo": "https://github.com/yjwffgsfm/headplane-zh-cn",
-      "branch": "main",
+      "type": "npm",
+      "package": "@yjwffgsfm/headplane-zh-cn",
+      "directory": "plugins/headplane-zh-cn",
+      "icon": "icons/headplane-zh-cn.svg",
       "title": {
         "zh": "Headplane 简体中文汉化",
         "en": "Headplane Chinese Localization"
