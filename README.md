@@ -10,13 +10,15 @@ https://yjwffgsfm.github.io/dsh-plugin/index.json
 
 ## 已收录
 
-| 插件 | 版本 | 分类 |
-| --- | --- | --- |
-| `@yjwffgsfm/dsh-config-sync`（DSH 配置同步） | 1.0.0 | 配置同步 |
-| `@yjwffgsfm/dsh-model-benchmark`（DSH 模型基准测试） | 1.0.0 | 模型评测 |
-| `@yjwffgsfm/lx-source-builder`（LX Music 音源构建器） | 1.0.0 | 音乐工具 |
-| `@yjwffgsfm/tailscale-android-zh-cn`（Tailscale Android 简体中文汉化） | 1.0.0 | 汉化工具 |
-| `@yjwffgsfm/headplane-zh-cn`（Headplane 简体中文汉化） | 1.0.0 | 汉化工具 |
+| 插件 | 分类 |
+| --- | --- |
+| `@yjwffgsfm/dsh-config-sync`（DSH 配置同步） | 配置同步 |
+| `@yjwffgsfm/dsh-model-benchmark`（DSH 模型基准测试） | 模型评测 |
+| `@yjwffgsfm/lx-source-builder`（LX Music 音源构建器） | 音乐工具 |
+| `@yjwffgsfm/tailscale-android-zh-cn`（Tailscale Android 简体中文汉化） | 汉化工具 |
+| `@yjwffgsfm/headplane-zh-cn`（Headplane 简体中文汉化） | 汉化工具 |
+
+这里不再维护版本号，具体版本以 `index.json` 为准（由脚本从 npm 读取最新发布）。
 
 ## 工作方式
 
