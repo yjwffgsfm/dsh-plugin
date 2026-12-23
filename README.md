@@ -18,7 +18,7 @@ https://yjwffgsfm.github.io/dsh-plugin/index.json
 | `@yjwffgsfm/tailscale-android-zh-cn`（Tailscale Android 简体中文汉化） | 汉化工具 |
 | `@yjwffgsfm/headplane-zh-cn`（Headplane 简体中文汉化） | 汉化工具 |
 
-这里不再维护版本号，具体版本以 `index.json` 为准（由脚本从 npm 读取最新发布）。
+这里不再维护版本号，具体版本以 `index.json` 为准。索引会列出每个插件在 npm 上发布过的全部 DSH bundle 历史版本（按 SemVer 降序），不带 bundle 标记的占位发布不会收录。
 
 ## 工作方式
 
@@ -32,4 +32,4 @@ https://yjwffgsfm.github.io/dsh-plugin/index.json
 node scripts/build-index.mjs
 ```
 
-脚本对 npm 来源读取官方仓库的 `dist-tags.latest`、版本发布时间、包清单和引擎约束，结合本仓库内的图标重新生成根目录的 `index.json`。配置也兼容原有的 Git 仓库来源。提交并推送新的 `index.json` 后，GitHub Pages 会更新。
+脚本对 npm 来源读取官方仓库的完整版本清单，收录所有 DSH bundle 的历史版本及其发布时间、引擎约束，并以 `dist-tags.latest` 的包清单作为展示元数据，结合本仓库内的图标重新生成根目录的 `index.json`。配置也兼容原有的 Git 仓库来源（仍为单版本固定 commit）。提交并推送新的 `index.json` 后，GitHub Pages 会更新。

@@ -15,6 +15,7 @@ const root = dirname(scriptDir)
 const indexPath = join(root, 'index.json')
 const config = JSON.parse(readFileSync(join(scriptDir, 'sources.json'), 'utf8').replace(/^\uFEFF/, ''))
 const MAX_INLINE_ICON_BYTES = 32 * 1024
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/u
 const ICON_MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
@@ -23,6 +24,41 @@ const ICON_MIME = {
   '.webp': 'image/webp',
 }
 const npmCache = new Map()
+
+function compareSemver(left, right) {
+  const parse = (value) => {
+    const match = SEMVER.exec(value)
+    if (!match) return null
+    return {
+      core: [Number(match[1]), Number(match[2]), Number(match[3])],
+      prerelease: match[4] === undefined ? [] : match[4].split('.'),
+    }
+  }
+  const a = parse(left)
+  const b = parse(right)
+  if (!a || !b) return 0
+  for (let i = 0; i < 3; i += 1) {
+    if (a.core[i] !== b.core[i]) return a.core[i] - b.core[i]
+  }
+  if (a.prerelease.length === 0 && b.prerelease.length === 0) return 0
+  if (a.prerelease.length === 0) return 1
+  if (b.prerelease.length === 0) return -1
+  const length = Math.max(a.prerelease.length, b.prerelease.length)
+  for (let i = 0; i < length; i += 1) {
+    const leftPart = a.prerelease[i]
+    const rightPart = b.prerelease[i]
+    if (leftPart === undefined) return -1
+    if (rightPart === undefined) return 1
+    if (leftPart === rightPart) continue
+    const leftNumeric = /^\d+$/u.test(leftPart)
+    const rightNumeric = /^\d+$/u.test(rightPart)
+    if (leftNumeric && rightNumeric) return Number(leftPart) - Number(rightPart)
+    if (leftNumeric) return -1
+    if (rightNumeric) return 1
+    return leftPart < rightPart ? -1 : 1
+  }
+  return 0
+}
 
 function runGit(directory, args) {
   return execFileSync('git', ['-C', directory, ...args], { encoding: 'utf8' }).trim()
@@ -112,15 +148,23 @@ async function npmMetadata(name) {
 async function npmPlugin(source) {
   if (typeof source.package !== 'string' || source.package === '') throw new Error('npm source requires a package name')
   const metadata = await npmMetadata(source.package)
-  const version = typeof source.version === 'string' ? source.version : metadata['dist-tags']?.latest
-  const pkg = version === undefined ? undefined : metadata.versions?.[version]
-  if (!pkg || typeof pkg.version !== 'string' || !pkg.dsh || !pkg.dsh.bundle) {
-    throw new Error(`npm package ${source.package}@${version ?? 'latest'} is missing or is not a DSH bundle`)
+  const pinnedVersion = typeof source.version === 'string' ? source.version : undefined
+  const published = []
+  for (const [version, pkg] of Object.entries(metadata.versions ?? {})) {
+    if (pinnedVersion !== undefined && version !== pinnedVersion) continue
+    if (!pkg || typeof pkg.version !== 'string' || pkg.version !== version) continue
+    if (!SEMVER.test(version) || !pkg.dsh || !pkg.dsh.bundle) continue
+    const publishTimestamp = Math.floor(Date.parse(metadata.time?.[version]) / 1000)
+    if (!Number.isInteger(publishTimestamp) || publishTimestamp <= 0) continue
+    published.push({ version, publishTimestamp, pkg })
   }
-  const publishTimestamp = Math.floor(Date.parse(metadata.time?.[version]) / 1000)
-  if (!Number.isInteger(publishTimestamp) || publishTimestamp <= 0) {
-    throw new Error(`npm package ${pkg.name}@${version} has no valid publish time`)
+  if (published.length === 0) {
+    throw new Error(`npm package ${source.package}@${pinnedVersion ?? 'latest'} has no valid DSH bundle versions`)
   }
+  published.sort((left, right) => compareSemver(right.version, left.version))
+  const latestTag = metadata['dist-tags']?.latest
+  const pkg = (latestTag !== undefined && published.find(entry => entry.version === latestTag)?.pkg) || published[0].pkg
+  const version = published[0].version
   const repoUrl = normalizeRepoUrl(source.repository ?? config.repositoryUrl)
   const directory = typeof source.directory === 'string' ? source.directory.replace(/^\/+|\/+$/g, '') : ''
   const icon = resolveIcon(scriptDir, '', pkg, source)
@@ -141,14 +185,14 @@ async function npmPlugin(source) {
       ...(source.category ? { category: source.category } : {}),
       keywords,
     },
-    versions: [{
-      version,
-      publishTimestamp,
+    versions: published.map((entry) => ({
+      version: entry.version,
+      publishTimestamp: entry.publishTimestamp,
       source: { type: 'npm' },
-      ...(typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh !== '' ? { engines: { dsh: pkg.engines.dsh } } : {}),
-    }],
+      ...(typeof entry.pkg.engines?.dsh === 'string' && entry.pkg.engines.dsh !== '' ? { engines: { dsh: entry.pkg.engines.dsh } } : {}),
+    })),
   }
-  console.log(`indexed npm ${pkg.name}@${version} published ${new Date(publishTimestamp * 1000).toISOString()}`)
+  console.log(`indexed npm ${pkg.name}@${version} with ${published.length} versions from npm history`)
   return plugin
 }
 
